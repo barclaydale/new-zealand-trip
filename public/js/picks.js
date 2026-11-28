@@ -2,7 +2,15 @@
 (function () {
   const NZ = window.NZ, UI = NZ.ui, esc = NZ.esc;
   UI.header("picks");
-  const F = { show: "voted", cat: "" };
+  const F = { show: "voted", cat: "", view: location.hash === "#places" ? "places" : "acts" };
+  const VIEWS = [["acts", "Activity"], ["places", "Place"]];
+  const viewEl = document.getElementById("f-view");
+  const drawView = () => {
+    viewEl.innerHTML = VIEWS.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${F.view === v}">${l}</button>`).join("");
+    document.getElementById("show-wrap").hidden = F.view === "places";
+  };
+  viewEl.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; F.view = b.dataset.v; history.replaceState(null, "", F.view === "places" ? "#places" : location.pathname); drawView(); render(); };
+  drawView();
   const SHOW = [["voted", "Anyone voted"], ["loved", "Someone loves"], ["mine", "I haven't voted"], ["all", "Everything"]];
   const showEl = document.getElementById("f-show");
   showEl.innerHTML = SHOW.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${F.show === v}">${l}</button>`).join("");
@@ -21,6 +29,7 @@
       return `<div class="pcard"><span class="av" style="background:${esc(p.color)}">${esc(NZ.initials(p.name))}</span><div><b>${esc(p.name)}${p.id === me ? " (you)" : ""}</b><small>${n} of ${pool.length} voted · ${loves} loved</small></div><button type="button" class="pcard-x" data-remove="${esc(p.id)}" title="Remove ${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button></div>`;
     }).join("") : `<p class="sub">No-one has joined yet. <button class="linkbtn" type="button" onclick="NZ.ui.who()">Add your name</button> to start voting.</p>`;
 
+    if (F.view === "places") return renderPlaces(pool, people);
     const rows = pool.filter((a) => {
       const v = NZ.votesFor(a.id);
       if (F.show === "voted") return v.love.length + v.like.length + v.pass.length > 0;
@@ -38,6 +47,47 @@
         <td><span class="mini" title="${esc(NZ.MUST_LABEL[a.m])}">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= a.m ? "on" : ""}"></i>`).join("")}</span></td>
         <td><span class="dollars">${pl ? "$".repeat(pl) : "Free"}</span></td><td>${NZ.durText(a.h)}</td><td class="score${s < 0 ? " neg" : ""}">${s > 0 ? "+" + s : s}</td></tr>`;
     }).join("")}</tbody></table>`;
+  }
+
+  /* ---------- by place: which regions hold the most of what the group is keen on? ----------
+     A region's score adds up the group score of every activity there that the group is net keen on
+     (score > 0), so one pass doesn't sink a region, it just drops that activity. "Days" is a rough
+     estimate of how long it takes to do all of them: about 7 hours of activities a day, multi-day trips
+     count their own days. */
+  const HRS_PER_DAY = 7;
+  const daysFor = (acts) => acts.reduce((s, a) => s + (a.h >= 24 ? a.h / 24 : a.h / HRS_PER_DAY), 0);
+  const halfDays = (d) => { const r = Math.max(0.5, Math.round(d * 2) / 2); return (r % 1 ? r : r.toFixed(0)) + (r === 1 ? " day" : " days"); };
+  function renderPlaces(pool, people) {
+    const board = document.getElementById("board");
+    const byRegion = new Map();
+    pool.forEach((a) => { const r = a.region || "Other"; if (!byRegion.has(r)) byRegion.set(r, []); byRegion.get(r).push(a); });
+    const regions = [...byRegion.entries()].map(([name, acts]) => {
+      const keen = acts.map((a) => ({ a, s: NZ.groupScore(a.id), v: NZ.votesFor(a.id) })).filter((x) => x.s > 0)
+        .sort((x, y) => y.s - x.s || y.a.m - x.a.m || x.a.name.localeCompare(y.a.name));
+      const score = keen.reduce((t, x) => t + x.s, 0);
+      const everyone = people.length > 1 ? keen.filter((x) => x.v.love.length + x.v.like.length === people.length).length : 0;
+      const per = people.map((p) => ({ p, love: acts.filter((a) => NZ.vote(a.id, p.id) === "love").length, like: acts.filter((a) => NZ.vote(a.id, p.id) === "like").length }));
+      return { name, acts, keen, score, everyone, per, days: daysFor(keen.map((x) => x.a)) };
+    }).filter((r) => r.score > 0).sort((x, y) => y.score - x.score || y.keen.length - x.keen.length || x.name.localeCompare(y.name));
+
+    if (!regions.length) { board.innerHTML = UI.empty("No votes yet", `Vote on cards in <a href="category.html?c=all">Explore</a> and the places with the most of what you're keen on will rank here.`); return; }
+    const total = regions.reduce((t, r) => t + r.score, 0), top = regions[0].score;
+    let run = 0;
+    const islandOf = (r) => (NZ.REGIONS.S.includes(r) ? "South Island" : NZ.REGIONS.N.includes(r) ? "North Island" : "");
+    board.innerHTML = `<div class="places">
+      <p class="pl-intro">Each place's score adds up the group score of every activity there you're keen on overall (love = 2, keen = 1, pass = −1; activities that net out at zero or below don't count). <b>Running total</b> is how much of everything the group is keen on you'd cover by going to that place and every place above it, a quick way to see where the list stops being worth the drive.</p>
+      ${regions.map((r, i) => {
+        run += r.score; const cover = Math.round((run / total) * 100);
+        return `<details class="place"${i === 0 ? " open" : ""}><summary>
+          <span class="pl-rank">${i + 1}</span>
+          <span class="pl-name"><b>${esc(r.name)}</b><small>${NZ.island() === "all" && islandOf(r.name) ? esc(islandOf(r.name)) + " · " : ""}${r.keen.length} keen activit${r.keen.length === 1 ? "y" : "ies"} of ${r.acts.length}${r.everyone ? ` · ${r.everyone} everyone's keen on` : ""} · ≈ ${halfDays(r.days)} to do them all</small>
+            <span class="pl-bar" role="img" aria-label="Score ${r.score}"><i style="width:${(r.score / top) * 100}%"></i></span></span>
+          <span class="pl-people">${r.per.map((x) => `<span class="pl-p" title="${esc(x.p.name)}: ${x.love} loved, ${x.like} keen here"><span class="av sm" style="background:${esc(x.p.color)}">${esc(NZ.initials(x.p.name))}</span>${x.love + x.like}</span>`).join("")}</span>
+          <span class="pl-score"><b>+${r.score}</b><small>${cover}% running total</small></span>
+        </summary>
+        <ol class="pl-acts">${r.keen.map((x) => `<li><button type="button" class="openbtn" data-open="${esc(x.a.id)}"><b>${esc(x.a.name)}</b></button><span class="pl-v">${people.map((p) => { const v = NZ.vote(x.a.id, p.id); return `<span class="vdot ${v || ""}" title="${esc(p.name)}: ${v ? (v === "like" ? "keen" : v) : "not voted"}">${v ? UI.icons[icon[v]] : "·"}</span>`; }).join("")}</span><small>${NZ.durText(x.a.h)} · must-do ${x.a.m}/5</small><span class="score">+${x.s}</span></li>`).join("")}</ol>
+      </details>`;
+      }).join("")}</div>`;
   }
 
   // open the full card in a dialog (vote / notes work there too)

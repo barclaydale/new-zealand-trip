@@ -25,7 +25,7 @@ themes, the official site (or Wikipedia), and links to its Tripadvisor and Googl
 |---|---|
 | `index.html` | What to know about the dates (Easter, clocks going back, weather, what's in season), category tiles, top must-dos, recently added by the group |
 | `category.html?c=nature` | One category (or `c=all` for everything), with search, region, price, time and must-do filters and sorting |
-| `picks.html` | Group board: every activity ranked by the group's votes, one column per person |
+| `picks.html` | Group board: every activity ranked by the group's votes, one column per person. **Group by Place** (`picks.html#places`) ranks regions instead: the sum of the group score of every activity there the group is net keen on, how many of them everyone's keen on, each person's count, roughly how many days they'd take, and a running total of how much of the group's keen list you cover by going to that place and the ones above it |
 | `itinerary.html` | Day-by-day planner (ported from the honeymoon site): pick where you sleep each night, drag activities onto days, and the drive / flight / Cook Strait ferry between bases appears with rough times and costs. Time meter per day, running NZ$ total for the group, Easter and clock-change flags on the right dates. Multiple named **drafts** so each person can build their own version |
 | `map.html` | Real map (Leaflet, free tiles) of every activity, coloured by category, with voting and "add to itinerary" in the popups. **Itinerary story** plays the draft you're viewing day by day: driving through each town, stopping at activities, going dark overnight |
 
