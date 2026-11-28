@@ -86,6 +86,9 @@
     return NZ.BASE_ORDER.filter((b) => NZ.BASES[b].island === a.island).sort((x, y) => NZ.km(c, NZ.BASES[x].c) - NZ.km(c, NZ.BASES[y].c))[0];
   };
   IT.actMins = (a) => Math.round(Math.min(a.h, 12) * 60);
+  // return drive from where you're sleeping to an activity, when it's more than a short hop away
+  IT.roadKm = (a, base) => (base && NZ.BASES[base] ? Math.round(NZ.km(NZ.coordOf(a), NZ.BASES[base].c) * NZ.ROAD.factor) : 0);
+  IT.driveMins = (a, base) => { const km = IT.roadKm(a, base); return km > 25 ? Math.round((km / NZ.ROAD.kmh) * 60) * 2 : 0; };
 
   /* ---------- trip math (NZ$) ---------- */
   IT.calc = function (id) {
@@ -106,10 +109,10 @@
         if (x.t === "a") {
           const a = NZ.get(x.id);
           if (!a) { day.items.push({ uid: x.uid, t: "gone", mins: 0, cost: 0 }); return; }
-          const m = IT.actMins(a), c = a.nz * tv, here = NZ.coordOf(a);
+          const drive = IT.driveMins(a, d.base), m = IT.actMins(a) + drive, c = a.nz * tv, here = NZ.coordOf(a);
           const near = [d.base, from].filter((b) => b && NZ.BASES[b]).map((b) => NZ.km(here, NZ.BASES[b].c));
           const far = near.length ? Math.round(Math.min(...near) * NZ.ROAD.factor) : 0;
-          day.items.push({ uid: x.uid, t: "a", a, mins: m, cost: c, far: far > 150 ? far : 0 }); day.mins += m; day.costs.act += c;
+          day.items.push({ uid: x.uid, t: "a", a, mins: m, drive, cost: c, far: far > 150 ? far : 0 }); day.mins += m; day.costs.act += c;
         } else {
           const m = Math.round((Number(x.hrs) || 0) * 60), c = Number(x.cost) || 0;
           day.items.push({ uid: x.uid, t: "c", name: x.name, hrs: x.hrs, mins: m, cost: c }); day.mins += m; day.costs.act += c;
@@ -125,6 +128,79 @@
     out.totals.intl = (Number(st.intl) || 0) * tv;
     out.totals.all = out.totals.act + out.totals.travel + out.totals.stay + out.totals.food + out.totals.car + out.totals.intl;
     return out;
+  };
+
+  /* ---------- auto-planner ----------
+     Adds the group's favourites one at a time, only where they're plausible:
+       · the group is net keen on it (group score > 0) and it isn't planned yet
+       · it's in the region the day is based in (a base belongs to the region of its nearest main town),
+         and no more than IT.MAX_KM of road from where you're sleeping
+       · it fits what's left of the day at the chosen pace, after travel between bases and the return drive to it
+       · it's not a multi-day trip (those need planning by hand) and not near-impossible on our dates (availability 1)
+     Ties go to the higher must-do, then better availability. The day it lands on is the one in that region with
+     the most time left, so a region's days fill evenly. */
+  IT.PACES = { relaxed: { h: 7, label: "Relaxed (≈ 7 h a day)" }, full: { h: 9.5, label: "Full (≈ 9½ h a day)" }, packed: { h: 12, label: "Packed (12 h a day)" } };
+  IT.MAX_KM = 150;
+  const PACE_KEY = "fern-fiord.pace";
+  IT.pace = () => { let p = ""; try { p = localStorage.getItem(PACE_KEY) || ""; } catch (e) {} return IT.PACES[p] ? p : "full"; };
+  IT.setPace = (p) => { try { localStorage.setItem(PACE_KEY, p); } catch (e) {} IT.changed(); };
+  const regionCache = {};
+  IT.baseRegion = function (b) {
+    if (!b || !NZ.BASES[b]) return "";
+    if (regionCache[b] == null) {
+      const home = NZ.BASES[b], own = Object.keys(NZ.REGION_BASE).filter((r) => NZ.REGION_BASE[r] === b);
+      regionCache[b] = own.length ? own[0] : Object.keys(NZ.REGION_BASE).filter((r) => NZ.BASES[NZ.REGION_BASE[r]] && NZ.BASES[NZ.REGION_BASE[r]].island === home.island)
+        .sort((x, y) => NZ.km(home.c, NZ.BASES[NZ.REGION_BASE[x]].c) - NZ.km(home.c, NZ.BASES[NZ.REGION_BASE[y]].c))[0] || "";
+    }
+    return regionCache[b];
+  };
+  const rank = (a) => [NZ.groupScore(a.id), a.m, a.av];
+  const better = (x, y) => { const p = rank(x), q = rank(y); for (let i = 0; i < 3; i++) if (p[i] !== q[i]) return q[i] - p[i]; return x.name.localeCompare(y.name); };
+  // every group favourite not planned yet, best first
+  IT.favourites = () => NZ.all().filter((a) => NZ.groupScore(a.id) > 0 && !IT.placedDays(a.id).length).sort(better);
+  IT.freeMins = (day, pace) => Math.round((IT.PACES[pace || IT.pace()].h) * 60) - day.mins;
+  // why `a` can't go on this day (or "" if it can)
+  IT.blocker = function (a, day, pace) {
+    if (!day.base) return "nobase";
+    if (a.region !== IT.baseRegion(day.base)) return "region";
+    if (IT.roadKm(a, day.base) > IT.MAX_KM) return "far";
+    if (IT.actMins(a) + IT.driveMins(a, day.base) > IT.freeMins(day, pace)) return "time";
+    return "";
+  };
+  const hardNo = (a) => (a.h > 12 ? "multiday" : a.av <= 1 ? "season" : "");
+  // the best activity for one day, or null
+  IT.bestFor = function (idx, trip, pace) {
+    trip = trip || IT.calc(); const day = trip.days[idx];
+    return IT.favourites().find((a) => !hardNo(a) && !IT.blocker(a, day, pace)) || null;
+  };
+  // the best activity anywhere, and the day it goes on: { a, idx } or null
+  IT.nextBest = function (trip, pace) {
+    trip = trip || IT.calc();
+    for (const a of IT.favourites()) {
+      if (hardNo(a)) continue;
+      const ok = trip.days.filter((d) => !IT.blocker(a, d, pace)).sort((x, y) => IT.freeMins(y, pace) - IT.freeMins(x, pace) || x.idx - y.idx);
+      if (ok.length) return { a, idx: ok[0].idx };
+    }
+    return null;
+  };
+  IT.WHY = {
+    multiday: "Multi-day trip: plan it by hand",
+    season: "Very hard to do on our dates",
+    region: "You're not staying in this region",
+    far: "Too far from where you're staying",
+    time: "No day here has enough time left",
+    nobase: "No days have a base yet"
+  };
+  // group favourites the planner can't place, with the most useful reason for each
+  IT.leftovers = function (trip, pace) {
+    trip = trip || IT.calc();
+    return IT.favourites().map((a) => {
+      const hard = hardNo(a); if (hard) return { a, why: hard };
+      const reasons = trip.days.map((d) => IT.blocker(a, d, pace));
+      if (reasons.includes("")) return null;
+      const why = ["time", "far", "region", "nobase"].find((r) => reasons.includes(r));
+      return { a, why };
+    }).filter(Boolean);
   };
 
   /* ---------- actions ---------- */

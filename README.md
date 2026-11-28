@@ -45,6 +45,20 @@ themes, the official site (or Wikipedia), and links to its Tripadvisor and Googl
 
 ## Itinerary & map
 
+- **Auto-planner** (top of the itinerary page): **Add next best** adds the group's highest-rated activity that isn't
+  planned yet and is plausible, onto the day with the most time left. **Fill every day** repeats that until nothing
+  else fits, and **Undo** takes them back one at a time. Each day also offers its own "next best here". Plausible means:
+  - the group is net keen on it (group score > 0)
+  - it's in the region of the day's base (a base belongs to the region of its nearest main town)
+  - it's within ≈ 150 road km of where you're sleeping
+  - it fits the day at the chosen pace (Relaxed 7 h / Full 9½ h / Packed 12 h), after the travel between bases
+    and the return drive to it
+
+  Multi-day trips and anything rated near-impossible for our dates are left for you to plan by hand. Ties go to
+  must-do, then availability. Group favourites it can't place are listed with the reason, such as "you're not
+  staying in this region", which shows what you give up by skipping a place. Day meters now count the return
+  drive to any activity more than ≈ 25 km from base.
+
 - **Drafts**: anyone can start a draft ("Sam's version"), duplicate one, rename or delete. Which draft you're
   viewing is remembered per device, so two people can each have a different one open. The default draft
   ("Our trip") only gets saved once someone edits it, so two devices never create duplicates.

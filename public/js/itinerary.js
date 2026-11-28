@@ -97,6 +97,48 @@
     box.innerHTML = `<h3>Must-dos near where you're staying, not planned yet</h3><div class="base-cards">${cards}</div>`;
   }
 
+  /* ---------- auto-planner: add the group's favourites one at a time, where they fit ---------- */
+  const added = [];   // this visit's auto-added items, newest last, for Undo: { idx, uid, name }
+  const regionName = (b) => IT.baseRegion(b) || bname(b);
+  function addPlanned(idx, a) {
+    const d = IT.day(idx), uid = NZ.uid();
+    d.items.push({ uid, t: "a", id: a.id }); IT.setDay(idx, d);
+    added.push({ idx, uid, name: a.name });
+    return `Added ${a.name} to Day ${idx + 1} (${regionName(d.base)}, group +${NZ.groupScore(a.id)})`;
+  }
+  function renderAutoplan(trip) {
+    const box = document.getElementById("autoplan"), pace = IT.pace();
+    const people = NZ.people().length, favs = IT.favourites(), next = IT.nextBest(trip, pace), left = IT.leftovers(trip, pace);
+    const based = trip.days.filter((d) => d.base).length;
+    const nextLine = !people || (!favs.length && !trip.days.some((d) => d.items.some((x) => x.t === "a")))
+      ? `Nothing to add yet: vote on activities in <a href="category.html?c=all">Explore</a>, and the ones the group is keen on show up here.`
+      : !based ? `Pick where you're sleeping on each day first. The planner only adds activities in the region you're staying in.`
+      : next ? `Next up: <b>${esc(next.a.name)}</b> <span class="ap-sc">+${NZ.groupScore(next.a.id)}</span> → Day ${next.idx + 1}, ${esc(regionName(trip.days[next.idx].base))} <small>(${NZ.hrs(IT.actMins(next.a) + IT.driveMins(next.a, trip.days[next.idx].base))}${IT.driveMins(next.a, trip.days[next.idx].base) ? " incl. the drive there and back" : ""})</small>`
+      : favs.length ? `Every group favourite that fits is planned. The rest are listed below with what's stopping them.` : `Every group favourite is planned. 🎉`;
+    const why = {};
+    left.forEach((x) => (why[x.why] = (why[x.why] || []).concat(x)));
+    box.innerHTML = `<div class="ap-head"><div><h3>Auto-planner</h3><p>Adds the group's highest-rated activity that's plausible: it's in the region you're sleeping in that day, within about ${Math.round(IT.MAX_KM / NZ.ROAD.kmh)} h drive of it, and fits the day's time after travel and the return drive.</p></div>
+      <label class="ap-pace">Pace <select id="ap-pace">${Object.keys(IT.PACES).map((k) => `<option value="${k}" ${k === pace ? "selected" : ""}>${esc(IT.PACES[k].label)}</option>`).join("")}</select></label></div>
+      <p class="ap-next">${nextLine}</p>
+      <div class="ap-btns"><button class="btn primary" type="button" id="ap-one" ${next ? "" : "disabled"}>${UI.icons.plus} Add next best</button><button class="btn" type="button" id="ap-all" ${next ? "" : "disabled"}>Fill every day</button><button class="btn ghost" type="button" id="ap-undo" ${added.length ? "" : "disabled"}>Undo${added.length ? " (" + added.length + ")" : ""}</button></div>
+      ${left.length ? `<details class="ap-left"><summary>${left.length} group favourite${left.length > 1 ? "s" : ""} the planner can't place</summary>${["region", "time", "far", "season", "multiday", "nobase"].filter((k) => why[k]).map((k) => `<div class="ap-why"><b>${esc(IT.WHY[k])}</b><ul>${why[k].slice(0, 12).map((x) => `<li><button class="linkbtn" type="button" data-add="${esc(x.a.id)}">${esc(x.a.name)}</button> <small>${esc(x.a.region)} · +${NZ.groupScore(x.a.id)}</small></li>`).join("")}${why[k].length > 12 ? `<li><small>and ${why[k].length - 12} more</small></li>` : ""}</ul></div>`).join("")}</details>` : ""}`;
+  }
+  document.getElementById("autoplan").addEventListener("change", (e) => { if (e.target.id === "ap-pace") IT.setPace(e.target.value); });
+  document.getElementById("autoplan").addEventListener("click", (e) => {
+    if (e.target.closest("#ap-one")) {
+      const n = IT.nextBest(null, IT.pace()); if (!n) return;
+      const msg = addPlanned(n.idx, n.a); IT.changed(); UI.toast(msg);
+    } else if (e.target.closest("#ap-all")) {
+      let n, count = 0;
+      while ((n = IT.nextBest(null, IT.pace())) && count < 200) { addPlanned(n.idx, n.a); count++; }
+      IT.changed(); UI.toast(`Added ${count} activit${count === 1 ? "y" : "ies"}. Undo takes them back one at a time.`);
+    } else if (e.target.closest("#ap-undo")) {
+      const last = added.pop(); if (!last) return;
+      const d = IT.day(last.idx); d.items = d.items.filter((x) => x.uid !== last.uid); IT.setDay(last.idx, d); IT.changed();
+      UI.toast(`Took ${last.name} off Day ${last.idx + 1}`);
+    }
+  });
+
   /* ---------- pool (left column) ---------- */
   const dragAttr = (o) => `draggable="true" data-drag="${esc(JSON.stringify(o))}"`;
   const grip = `<span class="grip">${UI.icons.grip}</span>`;
@@ -165,6 +207,13 @@
     const isl = NZ.island(), order = isl === "N" ? ["N", "S"] : ["S", "N"];
     return `<select data-base="${d.idx}" aria-label="Where you sleep on day ${d.idx + 1}"><option value="">Where are we sleeping?</option>${order.map(group).join("")}</select>`;
   }
+  let tripNow = null;   // the calc this render is drawing, so each day's suggestion doesn't recompute the whole trip
+  function nextHere(d) {
+    if (!d.base) return "";
+    const a = IT.bestFor(d.idx, tripNow, IT.pace()); if (!a) return "";
+    const drive = IT.driveMins(a, d.base);
+    return `<button class="next-here no-print" type="button" data-next="${d.idx}" data-id="${esc(a.id)}" title="The group's top-rated activity in ${esc(regionName(d.base))} that fits today">${UI.icons.plus}<span><b>${esc(a.name)}</b><small>Next best here · group +${NZ.groupScore(a.id)} · ${NZ.hrs(IT.actMins(a) + drive)}${drive ? " with the drive" : ""}</small></span></button>`;
+  }
   function dayHtml(d) {
     const st = IT.get(), note = IT.dayNote(d.idx);
     const tMins = (d.travel ? d.travel.mins : 0) + (d.depart ? d.depart.mins : 0), aMins = d.mins - tMins;
@@ -173,7 +222,7 @@
     const blocks = d.items.map((x) => {
       if (x.t === "gone") return `<div class="block c"><span class="grip"></span><div><b>Removed activity</b><small>Someone deleted this group-added activity</small></div><button class="rm" type="button" data-rm="${x.uid}" data-day="${d.idx}" aria-label="Remove">${UI.icons.x}</button></div>`;
       const body = x.t === "a"
-        ? `<b>${esc(x.a.name)}</b><small>${NZ.durText(x.a.h)} · ${esc(x.a.region)}${x.a.link ? ` · <a href="${esc(x.a.link.url)}" target="_blank" rel="noopener noreferrer">details</a>` : ""}</small>${x.far ? `<span class="far" title="Straight-line distance × road factor from where you're sleeping">≈ ${x.far} km from base</span>` : ""}`
+        ? `<b>${esc(x.a.name)}</b><small>${NZ.durText(x.a.h)}${x.drive ? ` + ${NZ.hrs(x.drive)} drive there &amp; back` : ""} · ${esc(x.a.region)}${x.a.link ? ` · <a href="${esc(x.a.link.url)}" target="_blank" rel="noopener noreferrer">details</a>` : ""}</small>${x.far ? `<span class="far" title="Straight-line distance × road factor from where you're sleeping">≈ ${x.far} km from base</span>` : ""}`
         : `<b>${esc(x.name)}</b><small>${x.hrs ? x.hrs + " h" : "no set time"}</small>`;
       return `<div class="block${x.t === "c" ? " c" : " c-" + x.a.cats[0]}" ${dragAttr({ k: "block", day: d.idx, uid: x.uid })} data-uid="${x.uid}"><span class="grip">${UI.icons.grip}</span><div>${body}</div><div><div class="cost">${x.cost ? NZ.nzd(x.cost) : "free"}</div><button class="rm" type="button" data-rm="${x.uid}" data-day="${d.idx}" aria-label="Remove">${UI.icons.x}</button></div></div>`;
     }).join("");
@@ -186,12 +235,12 @@
       <div class="meter-cap"><span>${d.mins ? NZ.hrs(d.mins) + " planned" : "Open day"}${tMins ? ` (${NZ.hrs(tMins)} travel)` : ""}</span>${flag}</div></div>
       ${travelHtml(d.travel, "arrive", d)}${staySlot}
       <div class="blocks">${blocks || `<div class="hint">Drag activities here</div>`}</div>
-      ${travelHtml(d.depart, "depart", d)}
+      ${nextHere(d)}${travelHtml(d.depart, "depart", d)}
       <div class="day-foot"><span class="f-l"><span>Day total</span>${d.base ? `<small>food ${NZ.nzd(d.costs.food)} · car ${NZ.nzd(d.costs.car)}</small>` : ""}</span><b>${NZ.nzd(d.cost)}</b></div></article>`;
   }
   function render() {
-    const trip = IT.calc();
-    renderBar(trip); renderNotes(trip);
+    const trip = (tripNow = IT.calc());
+    renderBar(trip); renderNotes(trip); renderAutoplan(trip);
     keepFocus(document.getElementById("days"), () => { document.getElementById("days").innerHTML = trip.days.map(dayHtml).join(""); });
   }
 
@@ -204,8 +253,9 @@
     else if (t.dataset.staycost != null) { const i = +t.dataset.staycost, d = IT.day(i); d.stay = Object.assign({ name: "" }, d.stay, { cost: Math.max(0, Math.round(+t.value || 0)) }); if (!d.stay.name && !d.stay.cost) d.stay = null; IT.setDay(i, d); IT.changed(); }
   });
   daysEl.addEventListener("click", (e) => {
-    const rm = e.target.closest("[data-rm]"), cl = e.target.closest("[data-clear]"), pf = e.target.closest("[data-pref]");
-    if (rm) { const i = +rm.dataset.day, d = IT.day(i); d.items = d.items.filter((x) => x.uid !== rm.dataset.rm); IT.setDay(i, d); IT.changed(); }
+    const rm = e.target.closest("[data-rm]"), cl = e.target.closest("[data-clear]"), pf = e.target.closest("[data-pref]"), nx = e.target.closest("[data-next]");
+    if (nx) { const a = NZ.get(nx.dataset.id); if (a) { const msg = addPlanned(+nx.dataset.next, a); IT.changed(); UI.toast(msg); } }
+    else if (rm) { const i = +rm.dataset.day, d = IT.day(i); d.items = d.items.filter((x) => x.uid !== rm.dataset.rm); IT.setDay(i, d); IT.changed(); }
     else if (pf) { const i = +pf.dataset.day, d = IT.day(i); d.pref = pf.dataset.pref; IT.setDay(i, d); IT.changed(); }
     else if (cl) { const i = +cl.dataset.clear, d = IT.day(i); if ((d.base || d.items.length || d.stay) && confirm(`Clear Day ${i + 1}?`)) { IT.setDay(i, IT.blankDay()); IT.changed(); } }
   });
