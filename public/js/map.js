@@ -46,8 +46,10 @@
     const me = NZ.meId(), v = me ? NZ.vote(a.id, me) : null;
     return F.votes === "all" || (F.votes === "nopass" && v !== "pass") || (F.votes === "mine" && (v === "love" || v === "like")) || (F.votes === "group" && NZ.groupScore(a.id) > 0);
   };
+  let markersStale = false;   // group-added activities changed: rebuild the markers on the next refresh
   function refreshExplore() {
     cluster.clearLayers(); let shown = 0;
+    if (markersStale) { markersStale = false; buildMarkers(); }
     Object.values(markers).forEach(({ m, a }) => {
       if (!NZ.onIsland(a) || (F.cat && !a.cats.includes(F.cat)) || !voteOk(a) || (F.gems && !a.gem) || (F.planned && !IT.placedDays(a.id).length)) return;
       cluster.addLayer(m); shown++;
@@ -181,10 +183,15 @@
     const el = document.querySelector(".leaflet-popup .vote-wrap"), a = openId && NZ.get(openId);
     if (el && a) el.innerHTML = UI.votes(a);
   });
-  map.on("popupclose", () => { openId = null; refreshExplore(); });
-  const onData = () => { buildMarkers(); if (!openId) refreshExplore(); if (mode === "story") startStory(); };
+  /* Never rebuild the markers from inside Leaflet's popupclose: clearing the cluster while it's still closing the
+     popup leaves the markers half-removed, and after that no dot opens again. Changes that arrive while a popup is
+     open (a vote in it, a sync) just mark the map stale, and it refreshes once the close has finished. */
+  let stale = false;
+  map.on("popupclose", () => { openId = null; if (stale) { stale = false; setTimeout(() => { if (!openId) refreshExplore(); else stale = true; }, 0); } });
+  const refreshSoon = () => { if (openId) stale = true; else refreshExplore(); };
+  const onData = () => { markersStale = true; refreshSoon(); if (mode === "story") startStory(); };
   document.addEventListener("nz:data", onData);
-  document.addEventListener("nz:itin", () => { if (mode === "story") startStory(); else if (!openId) refreshExplore(); });
+  document.addEventListener("nz:itin", () => { if (mode === "story") startStory(); else refreshSoon(); });
   document.addEventListener("nz:island", () => { refreshExplore(); if (mode === "explore") fitIsland(); });
 
   buildMarkers(); renderFilters(); refreshExplore();
