@@ -20,7 +20,7 @@
     S: ["Queenstown", "Wānaka", "Fiordland", "Aoraki / Mt Cook & Mackenzie", "Christchurch & Canterbury", "Akaroa", "Kaikōura", "Nelson & Abel Tasman", "Marlborough", "West Coast", "Dunedin & Otago", "Catlins & Southland", "Stewart Island"],
     N: ["Auckland", "Northland & Bay of Islands", "Coromandel", "Waikato", "Rotorua", "Bay of Plenty", "Taupō & Tongariro", "Hawke's Bay", "Wellington"]
   };
-  NZ.TRIP = "late March – early April 2027";
+  NZ.TRIP = "20 March – 3 April 2027";
   NZ.USD = 0.58;     // rough NZD → USD rate for the "≈ US$" hints; change it here if the rate moves
 
   /* ---------- the four ratings ----------

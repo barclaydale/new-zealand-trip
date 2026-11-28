@@ -83,6 +83,7 @@
 .day-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .day-title h4 { font-size: 19px; font-weight: 500; } .day-title h4 em { font: 500 12.5px var(--body); color: var(--muted); margin-left: 6px; font-style: normal; }
 .day-note { font-size: 12px; font-weight: 600; color: var(--rata-d); background: var(--rata-l); border-radius: 8px; padding: 4px 9px; }
+.day-note.lim { color: var(--fiord); background: var(--fiord-l); }
 .day-head select { border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13.5px; background: #fff; color: var(--ink); width: 100%; font-weight: 600; }
 .meter { height: 9px; background: var(--sand-2); border-radius: 6px; overflow: hidden; display: flex; }
 .meter i { display: block; height: 100%; } .meter .tr { background: var(--fiord); } .meter .ac { background: var(--bush); }
@@ -164,3 +165,6 @@
 .next-here > svg { width: 16px; height: 16px; color: var(--bush-d); flex: none; }
 .next-here b { display: block; font-size: 13px; }
 .next-here small { display: block; font-size: 11.5px; color: var(--ink-2); }
+.settings .fixed-trip { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; color: var(--ink-2); background: var(--bush-ll); border-radius: 10px; padding: 7px 12px; }
+.settings .fixed-trip b { color: var(--ink); }
+.settings .fixed-trip svg { width: 16px; height: 16px; color: var(--bush-d); }

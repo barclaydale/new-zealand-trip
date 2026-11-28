@@ -7,7 +7,15 @@
   const IT = (NZ.plan = {});
   const ACTIVE = "fern-fiord.draft", MAIN = "main";
   IT.CAP = 720;   // minutes of usable day (12 h)
-  IT.DEFAULTS = { name: "Our trip", start: "2027-03-25", len: 14, travellers: 2, food: 70, car: 90, intl: 0, arrive: "christchurch", depart: "christchurch" };
+  // The booked trip: these override whatever a draft has saved, so every draft is on the real dates.
+  IT.FIXED = { start: "2027-03-20", len: 15, arrive: "christchurch", depart: "christchurch" };
+  IT.DEFAULTS = Object.assign({ name: "Our trip", travellers: 2, food: 70, car: 90, intl: 0 }, IT.FIXED);
+  // Hours free for activities on the days travel eats into (other days: the pace's full day)
+  IT.LIMITS = {
+    "2027-03-20": { h: 0, note: "Arrival day: travelling, nothing planned" },
+    "2027-03-21": { h: 6, note: "Free from about midday" },
+    "2027-04-03": { h: 0, note: "Flying home from Christchurch" }
+  };
   IT.PRESETS = [
     { name: "Downtime: sleep in, café, wander", hrs: 3, cost: 0 },
     { name: "Scenic drive with photo stops", hrs: 3, cost: 0 },
@@ -19,7 +27,7 @@
   /* ---------- drafts ---------- */
   // the default draft exists virtually until someone edits it, so two devices never create duplicate "Our trip"s
   IT.drafts = function () {
-    const live = S.live("itins").map(([id, v]) => Object.assign({}, IT.DEFAULTS, v, { id }));
+    const live = S.live("itins").map(([id, v]) => Object.assign({}, IT.DEFAULTS, v, IT.FIXED, { id }));
     // keep the default draft while it's untouched, or if it has days but its settings never got saved
     const mainGone = S.state.itins[MAIN] && S.state.itins[MAIN].v == null;
     const mainHasDays = Object.keys(S.state.days).some((k) => k.startsWith(MAIN + "|") && S.state.days[k].v);
@@ -76,7 +84,11 @@
   };
   IT.dayLabel = (i, id) => { const d = IT.date(i, id); return d ? d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : ""; };
   IT.EASTER_2027 = { "2027-03-26": "Good Friday: most shops shut", "2027-03-28": "Easter Sunday: most shops shut", "2027-03-29": "Easter Monday (public holiday)", "2027-04-04": "Clocks go back an hour tonight" };
-  IT.dayNote = (i, id) => { const d = IT.date(i, id); if (!d) return ""; const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return IT.EASTER_2027[k] || ""; };
+  IT.iso = (i, id) => { const d = IT.date(i, id); return d ? d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") : ""; };
+  IT.dayNote = (i, id) => IT.EASTER_2027[IT.iso(i, id)] || "";
+  IT.limit = (i, id) => IT.LIMITS[IT.iso(i, id)] || null;
+  // minutes this day can hold: its travel-limited hours if it has them, else the full 12 h day
+  IT.capMins = (i, id) => { const l = IT.limit(i, id); return l ? l.h * 60 : IT.CAP; };
 
   /* ---------- where is something planned? (active draft) ---------- */
   IT.placedDays = (itemId) => IT.days().map((d, i) => (d.items.some((x) => x.t === "a" && x.id === itemId) ? i + 1 : 0)).filter(Boolean);
@@ -158,7 +170,7 @@
   const better = (x, y) => { const p = rank(x), q = rank(y); for (let i = 0; i < 3; i++) if (p[i] !== q[i]) return q[i] - p[i]; return x.name.localeCompare(y.name); };
   // every group favourite not planned yet, best first
   IT.favourites = () => NZ.all().filter((a) => NZ.groupScore(a.id) > 0 && !IT.placedDays(a.id).length).sort(better);
-  IT.freeMins = (day, pace) => Math.round((IT.PACES[pace || IT.pace()].h) * 60) - day.mins;
+  IT.freeMins = (day, pace) => Math.min(Math.round(IT.PACES[pace || IT.pace()].h * 60), IT.capMins(day.idx)) - day.mins;
   // why `a` can't go on this day (or "" if it can)
   IT.blocker = function (a, day, pace) {
     if (!day.base) return "nobase";

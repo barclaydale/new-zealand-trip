@@ -48,38 +48,24 @@
   }
 
   /* ---------- settings ---------- */
-  const airportOpts = (cur) => NZ.AIRPORTS.map((k) => `<option value="${k}" ${cur === k ? "selected" : ""}>${esc(bname(k))}</option>`).join("");
   function keepFocus(box, fn) {
     const ae = document.activeElement, fid = ae && box.contains(ae) && ae.id ? ae.id : null;
     fn(); if (fid) { const el = document.getElementById(fid); if (el) el.focus(); }
   }
   function renderSettings() {
     const st = IT.get(), num = (id, v, step, w) => `<input id="${id}" class="sm-num" type="number" min="0" step="${step}" value="${Number(v) || 0}"${w ? ` style="width:${w}px"` : ""}>`;
-    const end = IT.date(st.len - 1);
     keepFocus(document.getElementById("settings"), () => {
-      document.getElementById("settings").innerHTML = `<div class="set-line">
-        <label>Trip length <button class="btn sm" data-days="-1" type="button" aria-label="Remove a day">−</button><input id="ndays" type="number" min="1" max="45" value="${st.len}"><button class="btn sm" data-days="1" type="button" aria-label="Add a day">+</button> days</label>
-        <label>${UI.icons.cal} Start <input id="start" type="date" value="${esc(st.start)}"></label>${end ? `<span class="range">${esc(IT.dayLabel(0))} – ${esc(IT.dayLabel(st.len - 1))}</span>` : ""}
+      document.getElementById("settings").innerHTML = `<div class="set-line"><span class="fixed-trip">${UI.icons.plane} <b>${esc(IT.dayLabel(0))} – ${esc(IT.dayLabel(st.len - 1))}, 2027</b> · ${st.len} days · in and out of Christchurch · activities from midday on the 21st to the evening of the 2nd</span>
         <label>Travellers ${num("travellers", st.travellers, 1, 60)}</label></div>
-        <div class="set-line"><label>${UI.icons.plane} Fly into <select id="arrive">${airportOpts(st.arrive)}</select></label><label>Fly home from <select id="depart">${airportOpts(st.depart)}</select></label>
-        <label>International flights <b>NZ$</b>${num("intl", st.intl, 50, 84)} return, per person</label></div>
+        <div class="set-line"><label>International flights <b>NZ$</b>${num("intl", st.intl, 50, 84)} return, per person</label></div>
         <div class="set-line"><label>Food <b>NZ$</b>${num("food", st.food, 5)} per person per day</label><label>${UI.icons.car} Rental car <b>NZ$</b>${num("car", st.car, 5)} per day</label></div>
         <p class="legend">Activities are priced per person × travellers. Drive times use winding-road estimates (≈ ${NZ.ROAD.kmh} km/h) with fuel at ≈ NZ$${NZ.ROAD.fuelPerKm}/km. Flights and the Cook Strait ferry are rough per-person fares. Stays are whatever you enter per night. Treat every number as a ballpark.</p>`;
     });
   }
   const setsEl = document.getElementById("settings");
-  const setLen = (n) => {
-    n = Math.max(1, Math.min(45, n | 0)); const st = IT.get();
-    if (n < st.len && IT.days().slice(n).some((d) => d.base || d.items.length || d.stay) && !confirm(`Removing days ${n + 1}–${st.len} deletes what's planned on them. Continue?`)) return renderSettings();
-    IT.setLen(n);
-  };
-  setsEl.addEventListener("click", (e) => { const b = e.target.closest("[data-days]"); if (b) setLen(IT.get().len + +b.dataset.days); });
   setsEl.addEventListener("change", (e) => {
     const t = e.target, amt = () => Math.max(0, Math.round(+t.value || 0));
-    if (t.id === "ndays") setLen(+t.value);
-    else if (t.id === "start") IT.set({ start: t.value });
-    else if (["arrive", "depart"].includes(t.id)) IT.set({ [t.id]: t.value });
-    else if (t.id === "travellers") IT.set({ travellers: Math.max(1, amt()) });
+    if (t.id === "travellers") IT.set({ travellers: Math.max(1, amt()) });
     else if (["food", "car", "intl"].includes(t.id)) IT.set({ [t.id]: amt() });
   });
 
@@ -215,10 +201,13 @@
     return `<button class="next-here no-print" type="button" data-next="${d.idx}" data-id="${esc(a.id)}" title="The group's top-rated activity in ${esc(regionName(d.base))} that fits today">${UI.icons.plus}<span><b>${esc(a.name)}</b><small>Next best here · group +${NZ.groupScore(a.id)} · ${NZ.hrs(IT.actMins(a) + drive)}${drive ? " with the drive" : ""}</small></span></button>`;
   }
   function dayHtml(d) {
-    const st = IT.get(), note = IT.dayNote(d.idx);
+    const lim = IT.limit(d.idx), note = IT.dayNote(d.idx);
+    const cap = IT.capMins(d.idx), busyAt = Math.min(480, cap * 0.67);
     const tMins = (d.travel ? d.travel.mins : 0) + (d.depart ? d.depart.mins : 0), aMins = d.mins - tMins;
-    const cls = d.mins > IT.CAP ? "max" : d.mins > 480 ? "busy" : "";
-    const flag = !d.mins ? "" : d.mins > IT.CAP ? `<span class="flag max">Too packed</span>` : d.mins > 480 ? `<span class="flag busy">Full day</span>` : `<span class="flag ok">${tMins >= 180 ? "Travel day" : "Relaxed"}</span>`;
+    const load = cap ? d.mins : aMins;   // on a no-activity day (arrival / flying home) the drive to the airport is expected
+    const cls = load > cap ? "max" : load > busyAt ? "busy" : "";
+    const flag = !load ? (lim ? `<span class="flag ok">${lim.h ? lim.h + " h free" : tMins ? "Travel day" : "No activities"}</span>` : "") : load > cap ? `<span class="flag max">${cap ? "Too packed" : "No time today"}</span>` : load > busyAt ? `<span class="flag busy">Full day</span>` : `<span class="flag ok">${tMins >= 180 ? "Travel day" : "Relaxed"}</span>`;
+    const pct = (m) => (cap ? (m / cap) * 100 : m ? 100 : 0);
     const blocks = d.items.map((x) => {
       if (x.t === "gone") return `<div class="block c"><span class="grip"></span><div><b>Removed activity</b><small>Someone deleted this group-added activity</small></div><button class="rm" type="button" data-rm="${x.uid}" data-day="${d.idx}" aria-label="Remove">${UI.icons.x}</button></div>`;
       const body = x.t === "a"
@@ -230,8 +219,8 @@
     const staySlot = `<div class="stay-slot${stay.name ? " has" : ""}">${UI.icons.bed}<input class="st-name" id="st-n-${d.idx}" data-stay="${d.idx}" placeholder="${d.base ? "Where we're staying in " + esc(bname(d.base)) : "Pick a base first"}" value="${esc(stay.name || "")}" ${d.base ? "" : "disabled"} aria-label="Accommodation"><label class="st-cost">NZ$<input type="number" id="st-c-${d.idx}" min="0" step="10" data-staycost="${d.idx}" value="${stay.cost || ""}" placeholder="/night" ${d.base ? "" : "disabled"} aria-label="Cost per night"></label></div>`;
     return `<article class="day" data-day="${d.idx}"><div class="day-head">
       <div class="day-title"><h4>Day ${d.idx + 1}<em>${esc(IT.dayLabel(d.idx))}</em></h4><div class="day-tools"><button class="btn sm ghost" type="button" data-clear="${d.idx}">Clear</button></div></div>
-      ${note ? `<p class="day-note">${esc(note)}</p>` : ""}${baseSelect(d)}
-      <div class="meter ${cls}" role="img" aria-label="${NZ.hrs(d.mins)} planned"><i class="tr" style="width:${Math.min(100, (tMins / IT.CAP) * 100)}%"></i><i class="ac" style="width:${Math.min(100 - Math.min(100, (tMins / IT.CAP) * 100), (aMins / IT.CAP) * 100)}%"></i></div>
+      ${lim ? `<p class="day-note lim">${esc(lim.note)}</p>` : ""}${note ? `<p class="day-note">${esc(note)}</p>` : ""}${baseSelect(d)}
+      <div class="meter ${cls}" role="img" aria-label="${NZ.hrs(d.mins)} planned"><i class="tr" style="width:${Math.min(100, pct(tMins))}%"></i><i class="ac" style="width:${Math.min(100 - Math.min(100, pct(tMins)), pct(aMins))}%"></i></div>
       <div class="meter-cap"><span>${d.mins ? NZ.hrs(d.mins) + " planned" : "Open day"}${tMins ? ` (${NZ.hrs(tMins)} travel)` : ""}</span>${flag}</div></div>
       ${travelHtml(d.travel, "arrive", d)}${staySlot}
       <div class="blocks">${blocks || `<div class="hint">Drag activities here</div>`}</div>

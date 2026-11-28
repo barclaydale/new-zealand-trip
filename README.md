@@ -1,6 +1,6 @@
 # Fern & Fiord: New Zealand trip planner
 
-A shared research notebook for a New Zealand trip in **late March – early April 2027**. It's built the same way
+A shared research notebook for a New Zealand trip, **20 March – 3 April 2027**, flying in and out of Christchurch. It's built the same way
 as the `honeymoon-research` site (Tiare & Tide). The frontend is a static site (plain HTML/CSS/JS, in `public/`)
 served by **Next.js**. One API route, `/api/state`, is backed by **Postgres via Prisma**. It runs on **Vercel**, and
 everything people do on it is saved to a shared database: votes, notes and activities they add. Anyone with the
@@ -62,7 +62,8 @@ themes, the official site (or Wikipedia), and links to its Tripadvisor and Googl
 - **Drafts**: anyone can start a draft ("Sam's version"), duplicate one, rename or delete. Which draft you're
   viewing is remembered per device, so two people can each have a different one open. The default draft
   ("Our trip") only gets saved once someone edits it, so two devices never create duplicates.
-- **Settings per draft**: dates, travellers, the airport you fly into and home from, international flights per
+- **Fixed trip** (`IT.FIXED` / `IT.LIMITS` in `public/js/plan.js`): every draft runs 20 March – 3 April 2027, in and out of Christchurch. Arrival day (20th) and flying-home day (3 April) hold no activities, and the 21st only has the afternoon (≈ 6 h); the day meters and the auto-planner both respect that.
+- **Settings per draft**: travellers, international flights per
   person, food allowance per person per day, rental car per day. Accommodation is a free-text name + NZ$/night
   on each day (there's no hotel database).
 - **Travel between bases** (`public/js/geo.js`): a small road network of real distances between ~50 towns, so
