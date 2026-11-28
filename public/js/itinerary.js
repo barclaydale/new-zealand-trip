@@ -41,10 +41,12 @@
   function renderBar(trip) {
     const t = trip.totals, st = trip.settings, n = trip.days.reduce((s, d) => s + d.items.length, 0), tv = st.travellers || 1;
     const chip = (l, v, tip) => `<span${tip ? ` title="${esc(tip)}"` : ""}><small>${l}</small><b>${NZ.nzd(v)}</b></span>`;
-    const route = trip.route.map((b) => `<i>${esc(bname(b))} <small>${trip.nights[b]}n</small></i>`).join("→");
+    const legs = [];   // consecutive days in the same region make one stop, whatever town each is anchored to
+    trip.days.forEach((d) => { if (!d.base) return; const r = regionName(d.base), last = legs[legs.length - 1]; if (last && last.r === r) last.n++; else legs.push({ r, n: 1 }); });
+    const route = legs.map((x) => `<i>${esc(x.r)} <small>${x.n}d</small></i>`).join("→");
     document.getElementById("tripbar").innerHTML = `<div class="total"><small>Estimated total · ${tv} traveller${tv > 1 ? "s" : ""}</small><b>${NZ.nzd(t.all)}</b><small class="usd">≈ ${NZ.usd(t.all)} · ${NZ.nzd(t.all / tv)} each</small></div>
       <div class="break">${chip("Flights to NZ", t.intl, "International return flights, per the setting below")}${chip("Activities", t.act)}${chip("Getting around", t.travel, "Fuel, domestic flights and ferries between bases")}${chip("Car hire", t.car)}${chip("Places to stay", t.stay)}${chip("Food", t.food, "Daily food allowance per person")}</div>
-      <div class="trip-route">${route || "Pick where you're staying on Day 1 to begin"} <small>· ${st.len} days · ${n} planned</small></div>`;
+      <div class="trip-route">${route || "Pick a region for Day 1 to begin"} <small>· ${st.len} days · ${n} planned</small></div>`;
   }
 
   /* ---------- settings ---------- */
@@ -69,18 +71,20 @@
     else if (["food", "car", "intl"].includes(t.id)) IT.set({ [t.id]: amt() });
   });
 
-  /* ---------- base notes: unplanned must-dos near where you're staying ---------- */
+  /* ---------- region notes: unplanned must-dos in each region on the route ---------- */
   function renderNotes(trip) {
     const box = document.getElementById("basenotes");
-    if (!trip.route.length) { box.innerHTML = ""; return; }
-    const seen = new Set(), all = NZ.all();
-    const cards = trip.route.filter((b) => !seen.has(b) && seen.add(b)).map((b) => {
-      const c = NZ.BASES[b].c;
-      const near = all.filter((a) => a.m >= 4 && !IT.placedDays(a.id).length && NZ.km(NZ.coordOf(a), c) < 60).sort((x, y) => y.m - x.m || NZ.groupScore(y.id) - NZ.groupScore(x.id)).slice(0, 3);
-      return `<article class="base-card"><div class="bc-head"><b>${esc(bname(b))}</b><span>${trip.nights[b]} night${trip.nights[b] > 1 ? "s" : ""}</span></div>
-        ${near.length ? `<ul>${near.map((a) => `<li><button class="linkbtn" type="button" data-add="${esc(a.id)}">+ ${esc(a.name)}</button></li>`).join("")}</ul>` : `<p class="bc-none">No unplanned must-dos within an hour or so.</p>`}</article>`;
+    const days = {};
+    trip.days.forEach((d) => { if (d.base) { const r = regionName(d.base); days[r] = (days[r] || 0) + 1; } });
+    const regions = Object.keys(days);
+    if (!regions.length) { box.innerHTML = ""; return; }
+    const all = NZ.all();
+    const cards = regions.map((r) => {
+      const near = all.filter((a) => a.region === r && a.m >= 4 && !IT.placedDays(a.id).length).sort((x, y) => y.m - x.m || NZ.groupScore(y.id) - NZ.groupScore(x.id)).slice(0, 3);
+      return `<article class="base-card"><div class="bc-head"><b>${esc(r)}</b><span>${days[r]} day${days[r] > 1 ? "s" : ""}</span></div>
+        ${near.length ? `<ul>${near.map((a) => `<li><button class="linkbtn" type="button" data-add="${esc(a.id)}">+ ${esc(a.name)}</button></li>`).join("")}</ul>` : `<p class="bc-none">Every must-do here is planned.</p>`}</article>`;
     }).join("");
-    box.innerHTML = `<h3>Must-dos near where you're staying, not planned yet</h3><div class="base-cards">${cards}</div>`;
+    box.innerHTML = `<h3>Must-dos in your regions, not planned yet</h3><div class="base-cards">${cards}</div>`;
   }
 
   /* ---------- auto-planner: add the group's favourites one at a time, where they fit ---------- */
@@ -98,12 +102,12 @@
     const based = trip.days.filter((d) => d.base).length;
     const nextLine = !people || (!favs.length && !trip.days.some((d) => d.items.some((x) => x.t === "a")))
       ? `Nothing to add yet: vote on activities in <a href="category.html?c=all">Explore</a>, and the ones the group is keen on show up here.`
-      : !based ? `Pick where you're sleeping on each day first. The planner only adds activities in the region you're staying in.`
+      : !based ? `Pick a region for each day first. The planner only adds activities in that day's region.`
       : next ? `Next up: <b>${esc(next.a.name)}</b> <span class="ap-sc">+${NZ.groupScore(next.a.id)}</span> → Day ${next.idx + 1}, ${esc(regionName(trip.days[next.idx].base))} <small>(${NZ.hrs(IT.actMins(next.a) + IT.driveMins(next.a, trip.days[next.idx].base))}${IT.driveMins(next.a, trip.days[next.idx].base) ? " incl. the drive there and back" : ""})</small>`
       : favs.length ? `Every group favourite that fits is planned. The rest are listed below with what's stopping them.` : `Every group favourite is planned. 🎉`;
     const why = {};
     left.forEach((x) => (why[x.why] = (why[x.why] || []).concat(x)));
-    box.innerHTML = `<div class="ap-head"><div><h3>Auto-planner</h3><p>Adds the group's highest-rated activity that's plausible: it's in the region you're sleeping in that day, within about ${Math.round(IT.MAX_KM / NZ.ROAD.kmh)} h drive of it, and fits the day's time after travel and the return drive.</p></div>
+    box.innerHTML = `<div class="ap-head"><div><h3>Auto-planner</h3><p>Adds the group's highest-rated activity that's plausible: it's in that day's region, within about ${Math.round(IT.MAX_KM / NZ.ROAD.kmh)} h drive of the region's main town, and fits the day's time after travel and the return drive.</p></div>
       <label class="ap-pace">Pace <select id="ap-pace">${Object.keys(IT.PACES).map((k) => `<option value="${k}" ${k === pace ? "selected" : ""}>${esc(IT.PACES[k].label)}</option>`).join("")}</select></label></div>
       <p class="ap-next">${nextLine}</p>
       <div class="ap-btns"><button class="btn primary" type="button" id="ap-one" ${next ? "" : "disabled"}>${UI.icons.plus} Add next best</button><button class="btn" type="button" id="ap-all" ${next ? "" : "disabled"}>Fill every day</button><button class="btn ghost" type="button" id="ap-undo" ${added.length ? "" : "disabled"}>Undo${added.length ? " (" + added.length + ")" : ""}</button></div>
@@ -181,7 +185,7 @@
   function travelHtml(t, kind, day) {
     if (!t) return "";
     const first = t.legs[0], last = t.legs[t.legs.length - 1], tv = IT.get().travellers || 1;
-    const title = kind === "depart" ? `Head to ${esc(bname(last.to))} for the flight home` : `${esc(bname(first.from))} → ${esc(bname(last.to))}`;
+    const title = kind === "depart" ? `Head to ${esc(bname(last.to))} for the flight home` : `${esc(regionName(first.from))} → ${esc(regionName(last.to))}`;
     const legs = t.legs.map((l) => `<span>${UI.icons[MODE[l.mode][0]]} ${MODE[l.mode][1]} ${esc(bname(l.from))} → ${esc(bname(l.to))}${l.via && l.via.length ? ` <em>via ${esc(l.via.map(bname).join(", "))}</em>` : ""} · ${l.mode === "drive" ? "≈ " + l.km + " km · " : ""}${NZ.hrs(l.mins)}${l.pp ? " · ≈ " + NZ.nzd(l.pp * tv) : ""}${l.car ? " · " + (l.mode === "drive" ? "fuel" : "car") + " ≈ " + NZ.nzd(l.car) : ""}</span>`).join("")
       + (t.legs.some((l) => l.buffer) ? `<span>${UI.icons.clock} includes check-in &amp; getting to the terminal</span>` : "") + t.legs.filter((l) => l.note).map((l) => `<span class="t-note">${esc(l.note)}</span>`).join("");
     const pref = (day.raw.pref || "");
@@ -189,9 +193,10 @@
     return `<div class="travel ${kind}"><div class="t-head"><span class="t-title">${UI.icons[MODE[t.legs.find((l) => l.mode !== "drive") ? t.legs.find((l) => l.mode !== "drive").mode : "drive"][0]]} ${title}</span><span class="t-meta">${NZ.hrs(t.mins)} · ≈ ${NZ.nzd(t.pp * tv + t.car)}</span></div><div class="legs">${legs}</div>${alt}</div>`;
   }
   function baseSelect(d) {
-    const group = (isl) => `<optgroup label="${NZ.ISLANDS[isl]}">${NZ.BASE_ORDER.filter((b) => NZ.BASES[b].island === isl).map((b) => `<option value="${b}" ${d.raw.base === b ? "selected" : ""}>${esc(bname(b))}</option>`).join("")}</optgroup>`;
+    const cur = d.raw.base ? regionName(d.raw.base) : "";
+    const group = (isl) => `<optgroup label="${NZ.ISLANDS[isl]}">${NZ.REGIONS[isl].filter((r) => IT.regionBase(r)).map((r) => `<option value="${esc(r)}" ${cur === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</optgroup>`;
     const isl = NZ.island(), order = isl === "N" ? ["N", "S"] : ["S", "N"];
-    return `<select data-base="${d.idx}" aria-label="Where you sleep on day ${d.idx + 1}"><option value="">Where are we sleeping?</option>${order.map(group).join("")}</select>`;
+    return `<select data-base="${d.idx}" aria-label="Region for day ${d.idx + 1}"><option value="">Which region?</option>${order.map(group).join("")}</select>`;
   }
   let tripNow = null;   // the calc this render is drawing, so each day's suggestion doesn't recompute the whole trip
   function nextHere(d) {
@@ -216,7 +221,7 @@
       return `<div class="block${x.t === "c" ? " c" : " c-" + x.a.cats[0]}" ${dragAttr({ k: "block", day: d.idx, uid: x.uid })} data-uid="${x.uid}"><span class="grip">${UI.icons.grip}</span><div>${body}</div><div><div class="cost">${x.cost ? NZ.nzd(x.cost) : "free"}</div><button class="rm" type="button" data-rm="${x.uid}" data-day="${d.idx}" aria-label="Remove">${UI.icons.x}</button></div></div>`;
     }).join("");
     const stay = d.raw.stay || {};
-    const staySlot = `<div class="stay-slot${stay.name ? " has" : ""}">${UI.icons.bed}<input class="st-name" id="st-n-${d.idx}" data-stay="${d.idx}" placeholder="${d.base ? "Where we're staying in " + esc(bname(d.base)) : "Pick a base first"}" value="${esc(stay.name || "")}" ${d.base ? "" : "disabled"} aria-label="Accommodation"><label class="st-cost">NZ$<input type="number" id="st-c-${d.idx}" min="0" step="10" data-staycost="${d.idx}" value="${stay.cost || ""}" placeholder="/night" ${d.base ? "" : "disabled"} aria-label="Cost per night"></label></div>`;
+    const staySlot = `<div class="stay-slot${stay.name ? " has" : ""}">${UI.icons.bed}<input class="st-name" id="st-n-${d.idx}" data-stay="${d.idx}" placeholder="${d.base ? "Where we're staying in " + esc(regionName(d.base)) : "Pick a region first"}" value="${esc(stay.name || "")}" ${d.base ? "" : "disabled"} aria-label="Accommodation"><label class="st-cost">NZ$<input type="number" id="st-c-${d.idx}" min="0" step="10" data-staycost="${d.idx}" value="${stay.cost || ""}" placeholder="/night" ${d.base ? "" : "disabled"} aria-label="Cost per night"></label></div>`;
     return `<article class="day" data-day="${d.idx}"><div class="day-head">
       <div class="day-title"><h4>Day ${d.idx + 1}<em>${esc(IT.dayLabel(d.idx))}</em></h4><div class="day-tools"><button class="btn sm ghost" type="button" data-clear="${d.idx}">Clear</button></div></div>
       ${lim ? `<p class="day-note lim">${esc(lim.note)}</p>` : ""}${note ? `<p class="day-note">${esc(note)}</p>` : ""}${baseSelect(d)}
@@ -237,7 +242,7 @@
   const daysEl = document.getElementById("days");
   daysEl.addEventListener("change", (e) => {
     const t = e.target;
-    if (t.dataset.base != null) { const i = +t.dataset.base, d = IT.day(i); d.base = t.value || null; d.pref = ""; if (!d.base) d.stay = null; IT.setDay(i, d); IT.changed(); }
+    if (t.dataset.base != null) { const i = +t.dataset.base, d = IT.day(i); if (t.value && regionName(d.base) === t.value) return; d.base = IT.regionBase(t.value); d.pref = ""; if (!d.base) d.stay = null; IT.setDay(i, d); IT.changed(); }
     else if (t.dataset.stay != null) { const i = +t.dataset.stay, d = IT.day(i); d.stay = Object.assign({}, d.stay, { name: t.value.trim().slice(0, 80) }); if (!d.stay.name && !d.stay.cost) d.stay = null; IT.setDay(i, d); IT.changed(); }
     else if (t.dataset.staycost != null) { const i = +t.dataset.staycost, d = IT.day(i); d.stay = Object.assign({ name: "" }, d.stay, { cost: Math.max(0, Math.round(+t.value || 0)) }); if (!d.stay.name && !d.stay.cost) d.stay = null; IT.setDay(i, d); IT.changed(); }
   });

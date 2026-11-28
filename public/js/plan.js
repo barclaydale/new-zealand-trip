@@ -44,7 +44,10 @@
     const d = IT.get(id), v = Object.assign({}, d, patch); delete v.id;
     S.set("itins", d.id, v); IT.changed();
   };
+  /* A day is in a region; `base` stores that region's main town (NZ.REGION_BASE), which is where drive times between
+     days and to activities are measured from. Older days may still hold another town; it reads as that town's region. */
   IT.blankDay = () => ({ base: null, items: [], stay: null, pref: "" });
+  IT.regionBase = (region) => NZ.REGION_BASE[region] || null;
   IT.day = function (i, id) {
     const v = S.get("days", (id || IT.activeId()) + "|" + i);
     return Object.assign(IT.blankDay(), v ? JSON.parse(JSON.stringify(v)) : {});
@@ -152,7 +155,7 @@
      Ties go to the higher must-do, then better availability. The day it lands on is the one in that region with
      the most time left, so a region's days fill evenly. */
   IT.PACES = { relaxed: { h: 7, label: "Relaxed (≈ 7 h a day)" }, full: { h: 9.5, label: "Full (≈ 9½ h a day)" }, packed: { h: 12, label: "Packed (12 h a day)" } };
-  IT.MAX_KM = 150;
+  IT.MAX_KM = 250;   // measured from the region's main town, and some regions (West Coast, Fiordland) are long; the return drive still has to fit the day
   const PACE_KEY = "fern-fiord.pace";
   IT.pace = () => { let p = ""; try { p = localStorage.getItem(PACE_KEY) || ""; } catch (e) {} return IT.PACES[p] ? p : "full"; };
   IT.setPace = (p) => { try { localStorage.setItem(PACE_KEY, p); } catch (e) {} IT.changed(); };
@@ -198,10 +201,10 @@
   IT.WHY = {
     multiday: "Multi-day trip: plan it by hand",
     season: "Very hard to do on our dates",
-    region: "You're not staying in this region",
-    far: "Too far from where you're staying",
+    region: "No days in this region",
+    far: "Too far from the region's main town",
     time: "No day here has enough time left",
-    nobase: "No days have a base yet"
+    nobase: "No days have a region yet"
   };
   // group favourites the planner can't place, with the most useful reason for each
   IT.leftovers = function (trip, pace) {
@@ -219,7 +222,7 @@
   IT.addAct = function (i, itemId, at) {
     const a = NZ.get(itemId), st = IT.get(); if (!a || i < 0 || i >= st.len) return { ok: false, msg: "Day not found" };
     const d = IT.day(i); let msg = `Added to Day ${i + 1}`;
-    if (!d.base) { d.base = IT.nearestBase(a); msg += ` (staying in ${NZ.BASES[d.base].name})`; }
+    if (!d.base) { d.base = NZ.REGION_BASE[a.region] || IT.nearestBase(a); msg += ` (now in ${IT.baseRegion(d.base)})`; }
     const other = IT.placedDays(itemId).filter((n) => n !== i + 1);
     if (other.length) msg += ` (heads up: it's also on Day ${other.join(", ")})`;
     d.items.splice(at == null ? d.items.length : at, 0, { uid: NZ.uid(), t: "a", id: itemId });
@@ -240,11 +243,11 @@
     const here = NZ.coordOf(a);
     const rows = trip.days.map((d, i) => {
       const b = d.base && NZ.BASES[d.base], km = b ? Math.round(NZ.km(here, b.c) * NZ.ROAD.factor) : null;
-      const meta = (b ? b.name + (km > 30 ? ` · ≈ ${km} km away` : " · nearby") : "No base yet") + (d.mins ? " · " + NZ.hrs(d.mins) + " planned" : "");
+      const meta = (b ? IT.baseRegion(d.base) + (IT.baseRegion(d.base) === a.region ? " · same region" : km > 30 ? ` · ≈ ${km} km away` : " · nearby") : "No region yet") + (d.mins ? " · " + NZ.hrs(d.mins) + " planned" : "");
       return `<label class="dayrow${km > 150 ? " far" : ""}"><input type="radio" name="d" value="${i}"><span><b>Day ${i + 1}</b> <em>${esc(IT.dayLabel(i))}</em></span><small>${esc(meta)}</small></label>`;
     }).join("");
     dlg.innerHTML = `<form method="dialog"><h3>Add to which day?</h3>
-      <p class="sub">${esc(a.name)} · ${esc(a.region)} · ${NZ.durText(a.h)}${a.nz ? " · ≈ " + NZ.nzd(a.nz * (st.travellers || 1)) + " for " + (st.travellers || 1) : ""}<br><small>Draft: ${esc(st.name)}. Days with no base yet will be set to the nearest town.</small></p>
+      <p class="sub">${esc(a.name)} · ${esc(a.region)} · ${NZ.durText(a.h)}${a.nz ? " · ≈ " + NZ.nzd(a.nz * (st.travellers || 1)) + " for " + (st.travellers || 1) : ""}<br><small>Draft: ${esc(st.name)}. Days with no region yet will be set to ${esc(a.region)}.</small></p>
       <div class="dayrows">${rows}</div>
       <div class="dlg-foot"><button class="btn ghost" value="cancel">Cancel</button><button class="btn primary" id="dlg-ok" value="ok" disabled>Add to day</button></div></form>`;
     const ok = dlg.querySelector("#dlg-ok");
