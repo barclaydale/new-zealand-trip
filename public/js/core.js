@@ -15,10 +15,9 @@
     { k: "food", label: "Food & Drink", short: "Food", blurb: "Crayfish, oysters, pies, pinot and sauvignon blanc.", scene: "vines", pal: ["#f5d6a8", "#fbefdc", "#5f6f3a", "#7d3b4a"] }
   ];
   NZ.CAT = {}; NZ.CATS.forEach((c) => (NZ.CAT[c.k] = c));
-  NZ.ISLANDS = { S: "South Island", N: "North Island" };
+  NZ.ISLANDS = { S: "South Island" };   // the trip is South Island only
   NZ.REGIONS = {
-    S: ["Queenstown", "Wānaka", "Fiordland", "Aoraki / Mt Cook & Mackenzie", "Christchurch & Canterbury", "Akaroa", "Kaikōura", "Nelson & Abel Tasman", "Marlborough", "West Coast", "Dunedin & Otago", "Catlins & Southland", "Stewart Island"],
-    N: ["Auckland", "Northland & Bay of Islands", "Coromandel", "Waikato", "Rotorua", "Bay of Plenty", "Taupō & Tongariro", "Hawke's Bay", "Wellington"]
+    S: ["Queenstown", "Wānaka", "Fiordland", "Aoraki / Mt Cook & Mackenzie", "Christchurch & Canterbury", "Akaroa", "Kaikōura", "Nelson & Abel Tasman", "Marlborough", "West Coast", "Dunedin & Otago", "Catlins & Southland", "Stewart Island"]
   };
   NZ.TRIP = "20 March – 3 April 2027";
   NZ.USD = 0.58;     // rough NZD → USD rate for the "≈ US$" hints; change it here if the rate moves
@@ -68,7 +67,7 @@
   };
 
   /* ---------- activity registration ----------
-     NZ.add("S" | "N", [ { n, c, r, b, d, nz, pn, av, an, h, hn, m, fb, u }, … ])  — see public/data/_SPEC.md */
+     NZ.add("S", [ { n, c, r, b, d, nz, pn, av, an, h, hn, m, fb, u }, … ])  — see public/data/_SPEC.md */
   NZ.normItem = function (o, island, id) {
     const cats = (Array.isArray(o.c) ? o.c : String(o.c || "").split(/\s+/)).filter((c) => NZ.CAT[c]);
     return {
@@ -86,7 +85,7 @@
   };
 
   /* ---------- persistent store (localStorage = local cache; js/sync.js shares it) ---------- */
-  const KEY = "fern-fiord.state", ME = "fern-fiord.me", ISL = "fern-fiord.island";
+  const KEY = "fern-fiord.state", ME = "fern-fiord.me";
   const M = window.FFMerge;
   const S = (NZ.store = { state: M.normalize(null), onSave: null });
   try { S.state = M.normalize(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (e) {}
@@ -160,14 +159,15 @@
   };
   NZ.initials = (name) => String(name || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
-  /* ---------- island preference (per device, not shared) ---------- */
-  NZ.island = () => { try { return localStorage.getItem(ISL) || "S"; } catch (e) { return "S"; } };
-  NZ.setIsland = (v) => { try { localStorage.setItem(ISL, v); } catch (e) {} document.dispatchEvent(new CustomEvent("nz:island")); };
-  NZ.onIsland = (a) => NZ.island() === "all" || a.island === NZ.island();
+  /* ---------- South Island only ----------
+     The site used to cover both islands with a switch. It's South Island only now: any North Island activity
+     someone added through the site stays in the database but is left out everywhere. */
+  NZ.island = () => "S";
+  NZ.onIsland = (a) => a.island === "S";
 
   /* ---------- activities: curated + group-added ---------- */
   NZ.custom = () => S.live("items").map(([id, v]) => Object.assign(NZ.normItem(v, v.island, id), { custom: true, by: v.by || "", added: v.added || 0 }));
-  NZ.all = () => NZ.order.map((id) => NZ.curated[id]).concat(NZ.custom());
+  NZ.all = () => NZ.order.map((id) => NZ.curated[id]).concat(NZ.custom().filter(NZ.onIsland));
   NZ.get = (id) => NZ.curated[id] || (S.get("items", id) ? NZ.custom().find((x) => x.id === id) : null);
   NZ.saveCustom = function (id, fields) {
     const prev = S.get("items", id) || {};

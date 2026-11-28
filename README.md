@@ -6,8 +6,8 @@ served by **Next.js**. One API route, `/api/state`, is backed by **Postgres via 
 everything people do on it is saved to a shared database: votes, notes and activities they add. Anyone with the
 link and the trip code sees the same board, on any device.
 
-Activities are split by **island** first. The South / North / Both switch in the top bar is remembered per device
-and defaults to the South Island. Within an island, activities are grouped by **category**: The Classics, Nature,
+The trip is **South Island only**, so there's no island switch: every activity, region and town is in the South
+Island. Activities are grouped by **category**: The Classics, Nature,
 Only in New Zealand, History, Culture, and Food & Drink. An activity can belong to several categories.
 Every activity is rated on four scales:
 
@@ -26,7 +26,7 @@ themes, the official site (or Wikipedia), and links to its Tripadvisor and Googl
 | `index.html` | What to know about the dates (Easter, clocks going back, weather, what's in season), category tiles, top must-dos, recently added by the group |
 | `category.html?c=nature` | One category (or `c=all` for everything), with search, region, price, time and must-do filters and sorting |
 | `picks.html` | Group board: every activity ranked by the group's votes, one column per person. **Group by Place** (`picks.html#places`) ranks regions instead: the sum of the group score of every activity there the group is net keen on, how many of them everyone's keen on, each person's count, roughly how many days they'd take, and a running total of how much of the group's keen list you cover by going to that place and the ones above it |
-| `itinerary.html` | Day-by-day planner (ported from the honeymoon site): pick which region you're in each day, drag activities onto days, and the drive / flight / Cook Strait ferry between bases appears with rough times and costs. Time meter per day, running NZ$ total for the group, Easter and clock-change flags on the right dates. Multiple named **drafts** so each person can build their own version |
+| `itinerary.html` | Day-by-day planner (ported from the honeymoon site): pick which region you're in each day, drag activities onto days, and the drive / flight / Stewart Island ferry between regions appears with rough times and costs. Time meter per day, running NZ$ total for the group, Easter and clock-change flags on the right dates. Multiple named **drafts** so each person can build their own version |
 | `map.html` | Real map (Leaflet, free tiles) of every activity, coloured by category, with voting and "add to itinerary" in the popups. **Itinerary story** plays the draft you're viewing day by day: driving through each town, stopping at activities, going dark overnight |
 
 ## Working as a group
@@ -70,7 +70,7 @@ themes, the official site (or Wikipedia), and links to its Tripadvisor and Googl
   person, food allowance per person per day, rental car per day. Accommodation is a free-text name + NZ$/night
   on each day (there's no hotel database).
 - **Travel between bases** (`public/js/geo.js`): a small road network of real distances between ~50 towns, so
-  routes go around the Southern Alps rather than through them, plus the Cook Strait and Stewart Island ferries
+  routes go around the Southern Alps rather than through them, plus the Stewart Island ferry
   and domestic flights between the main airports. Long legs offer a Drive / Fly choice. Times are estimates
   for planning, not a substitute for a maps app.
 - **Map placement**: activities don't store coordinates. `geo.js` matches each one's name and town against a
@@ -81,7 +81,7 @@ themes, the official site (or Wikipedia), and links to its Tripadvisor and Googl
 
 - **Frontend** (`public/`): plain HTML/CSS/vanilla JS. There's no React and no build step for the UI itself.
   `next.config.ts` rewrites `/` to `/index.html`.
-- **Content** (`public/data/south.js`, `public/data/north.js`): the built-in activities. The format is in
+- **Content** (`public/data/south.js`): the built-in activities. The format is in
   `public/data/_SPEC.md`. `npm run check-data` validates both files.
 - **API** (`src/app/api/state/route.ts`): `GET`/`PUT` with an `x-trip-code` header. Saves are merged rather
   than overwritten, so two people editing at once never clobber each other.
@@ -132,7 +132,7 @@ You can also just open `public/index.html` in a browser. It works, but saves onl
 
 ## Editing the content
 
-- `public/data/south.js` / `north.js`: one object per activity (see `public/data/_SPEC.md`), then run
+- `public/data/south.js`: one object per activity (see `public/data/_SPEC.md`), then run
   `npm run check-data`.
 - `public/js/core.js`: categories, regions, rating labels and thresholds, and the NZD → USD rate (`NZ.USD`).
 - Prices are rough 2026–27 NZ$ planning estimates per adult, from operator sites, booking sites and tourism

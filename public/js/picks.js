@@ -73,14 +73,13 @@
     if (!regions.length) { board.innerHTML = UI.empty("No votes yet", `Vote on cards in <a href="category.html?c=all">Explore</a> and the places with the most of what you're keen on will rank here.`); return; }
     const total = regions.reduce((t, r) => t + r.score, 0), top = regions[0].score;
     let run = 0;
-    const islandOf = (r) => (NZ.REGIONS.S.includes(r) ? "South Island" : NZ.REGIONS.N.includes(r) ? "North Island" : "");
     board.innerHTML = `<div class="places">
       <p class="pl-intro">Each place's score adds up the group score of every activity there you're keen on overall (love = 2, keen = 1, pass = −1; activities that net out at zero or below don't count). <b>Running total</b> is how much of everything the group is keen on you'd cover by going to that place and every place above it, a quick way to see where the list stops being worth the drive.</p>
       ${regions.map((r, i) => {
         run += r.score; const cover = Math.round((run / total) * 100);
         return `<details class="place"${i === 0 ? " open" : ""}><summary>
           <span class="pl-rank">${i + 1}</span>
-          <span class="pl-name"><b>${esc(r.name)}</b><small>${NZ.island() === "all" && islandOf(r.name) ? esc(islandOf(r.name)) + " · " : ""}${r.keen.length} keen activit${r.keen.length === 1 ? "y" : "ies"} of ${r.acts.length}${r.everyone ? ` · ${r.everyone} everyone's keen on` : ""} · ≈ ${halfDays(r.days)} to do them all</small>
+          <span class="pl-name"><b>${esc(r.name)}</b><small>${r.keen.length} keen activit${r.keen.length === 1 ? "y" : "ies"} of ${r.acts.length}${r.everyone ? ` · ${r.everyone} everyone's keen on` : ""} · ≈ ${halfDays(r.days)} to do them all</small>
             <span class="pl-bar" role="img" aria-label="Score ${r.score}"><i style="width:${(r.score / top) * 100}%"></i></span></span>
           <span class="pl-people">${r.per.map((x) => `<span class="pl-p" title="${esc(x.p.name)}: ${x.love} loved, ${x.like} keen here"><span class="av sm" style="background:${esc(x.p.color)}">${esc(NZ.initials(x.p.name))}</span>${x.love + x.like}</span>`).join("")}</span>
           <span class="pl-score"><b>+${r.score}</b><small>${cover}% running total</small></span>
@@ -110,6 +109,5 @@
 
   render();
   document.addEventListener("nz:data", render);
-  document.addEventListener("nz:island", render);
   document.addEventListener("nz:vote", () => { if (!document.getElementById("card-dlg") || !document.getElementById("card-dlg").open) render(); });
 })();

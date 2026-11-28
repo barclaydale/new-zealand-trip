@@ -30,7 +30,7 @@
 
   const regionSel = document.getElementById("region");
   function fillRegions() {
-    const isl = NZ.island(), list = isl === "all" ? NZ.REGIONS.S.concat(NZ.REGIONS.N) : NZ.REGIONS[isl];
+    const list = NZ.REGIONS.S;
     if (F.region && !list.includes(F.region)) F.region = "";
     regionSel.innerHTML = `<option value="">All regions</option>` + list.map((r) => `<option ${r === F.region ? "selected" : ""}>${esc(r)}</option>`).join("");
   }
@@ -71,12 +71,11 @@
     }).sort((a, b) => SORTS[F.sort](a, b) || a.name.localeCompare(b.name));
   }
   function render() {
-    const items = list(), isl = NZ.island();
-    document.getElementById("count").innerHTML = `<b>${items.length}</b> ${items.length === 1 ? "activity" : "activities"} in ${esc(isl === "all" ? "New Zealand" : NZ.ISLANDS[isl])}`;
-    document.getElementById("grid").innerHTML = items.length ? items.map(UI.card).join("") : UI.empty("Nothing matches", "Try clearing a filter, or switch islands in the bar above.");
+    const items = list();
+    document.getElementById("count").innerHTML = `<b>${items.length}</b> ${items.length === 1 ? "activity" : "activities"} in the South Island`;
+    document.getElementById("grid").innerHTML = items.length ? items.map(UI.card).join("") : UI.empty("Nothing matches", "Try clearing a filter.");
   }
   if (location.hash === "#gems") { F.gem = true; document.getElementById("f-gem").checked = true; }
   fillRegions(); render();
   document.addEventListener("nz:data", render);
-  document.addEventListener("nz:island", () => { fillRegions(); render(); });
 })();

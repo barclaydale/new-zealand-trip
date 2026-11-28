@@ -129,11 +129,10 @@
   UI.header = function (active) {
     const el = document.getElementById("site-header"); if (!el) return;
     const link = (href, key, label, extra) => `<a href="${href}" ${active === key ? 'aria-current="page"' : ""}>${label}${extra || ""}</a>`;
-    const isl = NZ.island(), seg = [["S", "South Island"], ["N", "North Island"], ["all", "Both"]];
     const cur = new URLSearchParams(location.search).get("c");
     el.innerHTML = `<div class="wrap bar"><a class="brand" href="index.html" aria-label="Fern and Fiord home"><svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#1f4d39"/><path d="M5 30 L14 17 L19 23 L25 13 L35 30 Z" fill="#e7eef0"/><path d="M14 17 L17 21 L19 23 L21 19.5 L25 13 L27.5 17 L24 19 L21 22 L19 24 L16 21 Z" fill="#fff"/><path d="M4 30h32v6H4z" fill="#2e7a93"/><circle cx="29" cy="10" r="3.4" fill="#e8b630"/></svg><span>Fern <em>&amp;</em> Fiord</span></a>
       <nav aria-label="Main">${link("index.html", "home", "Home")}${link("category.html?c=all", "explore", "Explore")}${link("picks.html", "picks", "Group picks", ' <span class="pill" id="nav-todo" hidden></span>')}${link("itinerary.html", "itinerary", "Itinerary", ' <span class="pill money" id="nav-total" hidden></span>')}${link("map.html", "map", "Map")}<button type="button" class="btn sm coral" id="add-btn">${UI.icons.plus}<span>Add</span></button><button type="button" id="who-pill" class="who-pill"></button><button type="button" id="sync-pill" class="sync-pill" data-state="local" hidden></button></nav></div>
-      <div class="subbar"><div class="wrap subbar-in"><div class="seg" role="group" aria-label="Which island">${seg.map(([v, l]) => `<button type="button" data-island="${v}" aria-pressed="${isl === v}">${l}</button>`).join("")}</div>
+      <div class="subbar"><div class="wrap subbar-in"><span class="subbar-isl">South Island</span>
       <div class="catlinks">${NZ.CATS.map((c) => `<a href="category.html?c=${c.k}" class="catlink c-${c.k}" ${active === "explore" && cur === c.k ? 'aria-current="page"' : ""}>${esc(c.short)}</a>`).join("")}</div></div></div>`;
     UI.refreshNav();
     if (NZ.sync) NZ.sync.render();
@@ -145,7 +144,6 @@
     if (t) { const n = me ? NZ.all().filter((a) => NZ.onIsland(a) && !NZ.vote(a.id, me)).length : 0; t.textContent = n; t.hidden = !n; t.title = n + " not voted on yet"; }
     const tot = document.getElementById("nav-total");
     if (tot && NZ.plan) { const v = NZ.plan.calc().totals.all; tot.textContent = NZ.nzd(v); tot.hidden = !v; tot.title = "Estimated total for the draft you're viewing"; }
-    document.querySelectorAll(".subbar [data-island]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.island === NZ.island())));
   };
   UI.footer = function () {
     const el = document.getElementById("site-footer"); if (!el) return;
@@ -187,7 +185,7 @@
     return `<article class="act c-${a.cats[0]}${a.custom ? " custom" : ""}" data-id="${esc(a.id)}">
       <div class="act-top"><div class="badges">${UI.catChips(a)}${a.gem ? `<span class="chip gem" title="Off the beaten path">Hidden gem</span>` : ""}${NZ.hot(a) ? `<span class="chip hot" title="Sells out: book well ahead">Book early</span>` : ""}${a.custom ? `<span class="chip added">Added by ${esc(by ? by.name : "the group")}</span>` : ""}${UI.placedBadge ? UI.placedBadge(a.id) : ""}</div><span class="where">${UI.icons.pin}${esc(a.region || NZ.ISLANDS[a.island])}</span></div>
       <h3>${esc(a.name)}</h3>
-      ${a.base ? `<p class="loc">${esc(a.base)} · ${esc(NZ.ISLANDS[a.island])}</p>` : `<p class="loc">${esc(NZ.ISLANDS[a.island])}</p>`}
+      <p class="loc">${esc(a.base || a.region)}</p>
       ${a.desc ? `<p class="desc">${esc(a.desc)}</p>` : ""}
       ${a.an ? `<div class="when"><h5>${UI.icons.cal} Late March – early April</h5><p>${esc(a.an)}</p></div>` : ""}
       ${a.fb ? `<div class="says"><h5>What people say</h5><p>${esc(a.fb)}</p></div>` : ""}
@@ -271,13 +269,12 @@
     const ex = id ? NZ.get(id) : null;
     if (id && (!ex || !ex.custom)) return;
     const r = ex ? ex.raw : { c: [], av: 3, m: 3 };
-    const dlg = dialog("edit-dlg"), isl = ex ? ex.island : NZ.island() === "N" ? "N" : "S";
+    const dlg = dialog("edit-dlg");
     const opt = (n, labels, cur) => [1, 2, 3, 4, 5].map((i) => `<option value="${i}" ${cur === i ? "selected" : ""}>${i} · ${esc(labels[i])}</option>`).join("");
-    const regions = (k) => NZ.REGIONS[k].map((x) => `<option ${x === r.r ? "selected" : ""}>${esc(x)}</option>`).join("");
+    const regions = () => NZ.REGIONS.S.map((x) => `<option ${x === r.r ? "selected" : ""}>${esc(x)}</option>`).join("");
     dlg.innerHTML = `<form method="dialog" class="edit-form"><h3>${ex ? "Edit activity" : "Add an activity"}</h3><p class="sub">Anything the group should consider: something a friend recommended, a restaurant, a walk. Everyone with the trip code will see it and can vote.</p>
       <label class="fld">Name *<input name="n" required maxlength="90" value="${esc(r.n || "")}" placeholder="e.g. Ben Lomond summit"></label>
-      <div class="two"><div class="fld"><span>Island</span><div class="seg" id="ed-isl">${["S", "N"].map((k) => `<button type="button" data-v="${k}" aria-pressed="${isl === k}">${NZ.ISLANDS[k]}</button>`).join("")}</div></div>
-        <label class="fld">Region<select name="r" id="ed-region"><option value="">—</option>${regions(isl)}</select></label></div>
+      <label class="fld">Region<select name="r" id="ed-region"><option value="">—</option>${regions()}</select></label>
       <div class="fld"><span>Categories * <small>(pick one or more; the first one picked is the main one)</small></span><div class="chips" id="ed-cats">${NZ.CATS.map((c) => `<button type="button" class="chip" data-v="${c.k}" aria-pressed="${(r.c || []).includes(c.k)}">${esc(c.label)}</button>`).join("")}</div></div>
       <label class="fld">Town / base<input name="b" maxlength="80" value="${esc(r.b || "")}" placeholder="e.g. Queenstown"></label>
       <label class="fld">Description<textarea name="d" rows="3" maxlength="1200">${esc(r.d || "")}</textarea></label>
@@ -290,10 +287,8 @@
       <label class="fld">What people say<input name="fb" maxlength="600" value="${esc(r.fb || "")}" placeholder="Reviews, a friend's take…"></label>
       <label class="fld">Link<input name="u" type="url" maxlength="400" value="${esc((r.u || "").replace(/^u:/, ""))}" placeholder="https://…"></label>
       <div class="dlg-foot">${ex ? `<button class="btn ghost danger" value="delete" formnovalidate>Delete</button>` : ""}<button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">${ex ? "Save changes" : "Add activity"}</button></div></form>`;
-    let island = isl, cats = (r.c || []).slice();
+    const island = "S"; let cats = (r.c || []).slice();
     dlg.onclick = (e) => {
-      const ib = e.target.closest("#ed-isl [data-v]");
-      if (ib) { island = ib.dataset.v; dlg.querySelectorAll("#ed-isl [data-v]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === island))); document.getElementById("ed-region").innerHTML = `<option value="">—</option>${regions(island)}`; }
       const cb = e.target.closest("#ed-cats [data-v]");
       if (cb) { const k = cb.dataset.v; cats = cats.includes(k) ? cats.filter((x) => x !== k) : cats.concat(k); cb.setAttribute("aria-pressed", String(cats.includes(k))); }
     };
@@ -328,7 +323,6 @@
     const eb = t.closest("[data-edit]"); if (eb) return UI.edit(eb.dataset.edit);
     if (t.closest("#add-btn")) return UI.edit(null);
     if (t.closest("#who-pill")) return UI.who();
-    const ib = t.closest(".subbar [data-island]"); if (ib) { NZ.setIsland(ib.dataset.island); UI.refreshNav(); }
   });
 
   document.addEventListener("DOMContentLoaded", () => {

@@ -276,7 +276,7 @@ NZ.add("S", [
     h: 1.5, hn: "30 min punt + gardens", m: 3,
     fb: "Visitors call it relaxing and a bit touristy but charming. The gardens get uniformly good reviews.",
     u: "w:Christchurch Botanic Gardens" },
-  { n: "Super Rugby match", c: "culture onlynz", r: "Christchurch & Canterbury", b: "Christchurch (Crusaders), Dunedin (Highlanders); North: Auckland, Hamilton, Wellington",
+  { n: "Super Rugby match", c: "culture onlynz", r: "Christchurch & Canterbury", b: "Christchurch (Crusaders), Dunedin (Highlanders)",
     d: "See rugby in the country that worships it: the Crusaders at Christchurch's new roofed stadium, Te Kaha, or the Highlanders under the roof in Dunedin. Cheap seats, pies and a friendly crowd.",
     nz: 50, pn: "Tickets ≈ NZ$30–80",
     av: 3, an: "The Super Rugby Pacific regular season runs late February to early June, so there are likely home games on your dates. Check the 2027 draw and book once it's out.",

@@ -8,7 +8,7 @@
   const bname = (id) => (NZ.BASES[id] || { name: id }).name;
   const CAT_COLOR = { classics: "#2e6d93", nature: "#2f6b4f", onlynz: "#3d8a85", history: "#8a6a2f", culture: "#c8432f", food: "#7d3b4a" };
   const MODE_ICON = { drive: "🚗", fly: "✈", ferry: "⛴" };
-  const BOUNDS = { S: [[-47.4, 166.3], [-40.4, 174.4]], N: [[-41.6, 172.6], [-34.3, 178.6]], all: [[-47.4, 166.3], [-34.3, 178.6]] };
+  const BOUNDS = [[-47.4, 166.3], [-40.4, 174.4]];   // the South Island
 
   /* ---------- base map ---------- */
   const map = L.map("leaflet-map", { zoomSnap: 0.25 });
@@ -18,7 +18,7 @@
   street.addTo(map);
   L.control.layers({ Map: street, Satellite: sat }, {}, { position: "topright" }).addTo(map);
   L.control.scale({ imperial: true, metric: true, position: "bottomright" }).addTo(map);
-  const fitIsland = () => map.fitBounds(BOUNDS[NZ.island()] || BOUNDS.all, { padding: [20, 20] });
+  const fitIsland = () => map.fitBounds(BOUNDS, { padding: [20, 20] });
   fitIsland();
   document.getElementById("map-legend").innerHTML = NZ.CATS.map((c) => `<span><i style="background:${CAT_COLOR[c.k]}"></i>${esc(c.short)}</span>`).join("");
 
@@ -192,7 +192,6 @@
   const onData = () => { markersStale = true; refreshSoon(); if (mode === "story") startStory(); };
   document.addEventListener("nz:data", onData);
   document.addEventListener("nz:itin", () => { if (mode === "story") startStory(); else refreshSoon(); });
-  document.addEventListener("nz:island", () => { refreshExplore(); if (mode === "explore") fitIsland(); });
 
   buildMarkers(); renderFilters(); refreshExplore();
   setMode(new URLSearchParams(location.search).get("mode") === "story" ? "story" : "explore");

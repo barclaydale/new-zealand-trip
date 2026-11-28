@@ -47,6 +47,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .subbar { border-top: 1px solid var(--line-2); }
 .subbar-in { display: flex; align-items: center; gap: 10px 18px; padding-block: 7px; flex-wrap: wrap; }
 .subbar .seg button { padding: 4px 12px; font-size: 12.5px; }
+.subbar-isl { font: 700 11px var(--body); text-transform: uppercase; letter-spacing: 0.1em; color: var(--bush-d); background: var(--bush-l); border-radius: 999px; padding: 5px 12px; }
 .catlinks { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
 .catlinks::-webkit-scrollbar { display: none; }
 .catlink { white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 4px 11px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }

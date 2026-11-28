@@ -29,26 +29,18 @@
     ["timaru", "Timaru", "S", -44.3970, 171.2540], ["oamaru", "Ōamaru", "S", -45.0970, 170.9710],
     ["dunedin", "Dunedin", "S", -45.8788, 170.5028], ["naseby", "Naseby", "S", -45.0230, 170.1450],
     ["catlins", "The Catlins (Owaka)", "S", -46.4500, 169.6590], ["invercargill", "Invercargill", "S", -46.4132, 168.3538],
-    ["bluff", "Bluff", "S", -46.6000, 168.3330], ["stewart", "Stewart Island (Oban)", "S", -46.8990, 168.1300],
-    ["auckland", "Auckland", "N", -36.8485, 174.7633], ["paihia", "Paihia (Bay of Islands)", "N", -35.2820, 174.0910],
-    ["whitianga", "Whitianga / Hahei", "N", -36.8330, 175.7000], ["matamata", "Matamata", "N", -37.8100, 175.7700],
-    ["waitomo", "Waitomo", "N", -38.2610, 175.1040], ["hamilton", "Hamilton", "N", -37.7870, 175.2793],
-    ["rotorua", "Rotorua", "N", -38.1368, 176.2497], ["tauranga", "Tauranga / Mt Maunganui", "N", -37.6390, 176.1850],
-    ["taupo", "Taupō", "N", -38.6857, 176.0702], ["tongariro", "National Park Village", "N", -39.1770, 175.4020],
-    ["napier", "Napier", "N", -39.4928, 176.9120], ["wellington", "Wellington", "N", -41.2865, 174.7762]
+    ["bluff", "Bluff", "S", -46.6000, 168.3330], ["stewart", "Stewart Island (Oban)", "S", -46.8990, 168.1300]
   ];
   NZ.BASES = {}; NZ.BASE_ORDER = [];
   B.forEach(([id, name, island, lat, lng]) => { NZ.BASES[id] = { id, name, island, c: [lat, lng] }; NZ.BASE_ORDER.push(id); });
-  NZ.AIRPORTS = ["auckland", "christchurch", "queenstown", "wellington", "dunedin"];
+  NZ.AIRPORTS = ["christchurch", "queenstown", "dunedin", "nelson", "invercargill"];
 
   // the main town for each region: where an activity lands when nothing more specific matches
   NZ.REGION_BASE = {
     "Queenstown": "queenstown", "Wānaka": "wanaka", "Fiordland": "teanau", "Aoraki / Mt Cook & Mackenzie": "twizel",
     "Christchurch & Canterbury": "christchurch", "Akaroa": "akaroa", "Kaikōura": "kaikoura", "Nelson & Abel Tasman": "nelson",
     "Marlborough": "blenheim", "West Coast": "hokitika", "Dunedin & Otago": "dunedin", "Catlins & Southland": "invercargill",
-    "Stewart Island": "stewart", "Auckland": "auckland", "Northland & Bay of Islands": "paihia", "Coromandel": "whitianga",
-    "Waikato": "hamilton", "Rotorua": "rotorua", "Bay of Plenty": "tauranga", "Taupō & Tongariro": "taupo",
-    "Hawke's Bay": "napier", "Wellington": "wellington"
+    "Stewart Island": "stewart"
   };
 
   /* ---------- named places (matched against an activity's name + base text) ---------- */
@@ -93,19 +85,7 @@
     "taiaroa head": [-45.7740, 170.7270], "otago peninsula": [-45.8500, 170.6900], "tunnel beach": [-45.9210, 170.4590],
     "north of dunedin": [-45.7720, 170.6050], "dunedin": [-45.8788, 170.5028], "oamaru harbour": [-45.1080, 170.9800], "oamaru": [-45.0970, 170.9710],
     "koekohe": [-45.3450, 170.8280], "between dunedin and invercargill": [-46.4470, 169.8150], "invercargill": [-46.4132, 168.3538],
-    "oban": [-46.8990, 168.1300], "bluff": [-46.6000, 168.3330],
-    // North Island
-    "matamata": [-37.8580, 175.6800], "waitomo": [-38.2610, 175.1040], "whakarewarewa forest": [-38.1580, 176.2740],
-    "forest setting": [-38.2090, 176.2950], "30 min south of rotorua": [-38.3560, 176.3700], "tarawera": [-38.2000, 176.3400],
-    "rotorua lakefront": [-38.1390, 176.2580], "rotorua": [-38.1368, 176.2497], "tongariro national park": [-39.1350, 175.6500],
-    "north of taupo": [-38.6490, 176.0900], "lake taupo": [-38.8030, 175.9080], "taupo": [-38.6857, 176.0702],
-    "paihia": [-35.2690, 174.0800], "russell": [-35.2620, 174.1220], "kerikeri": [-35.2160, 173.9620],
-    "auckland domain": [-36.8600, 174.7780], "waiheke": [-36.8000, 175.1000], "rangitoto": [-36.7870, 174.8600],
-    "west of auckland": [-36.9540, 174.4710], "auckland cbd": [-36.8485, 174.7622], "epsom": [-36.8930, 174.7720],
-    "tiritiri": [-36.6000, 174.8920], "leigh": [-36.2700, 174.7980], "auckland": [-36.8485, 174.7633],
-    "hahei": [-36.8380, 175.8000], "mount maunganui": [-37.6320, 176.1720], "te awanga": [-39.6450, 177.0890],
-    "havelock north": [-39.6820, 176.9050], "napier": [-39.4928, 176.9120],
-    "wellington waterfront": [-41.2905, 174.7820], "miramar": [-41.3060, 174.8270], "karori": [-41.2900, 174.7540], "wellington": [-41.2865, 174.7762]
+    "oban": [-46.8990, 168.1300], "bluff": [-46.6000, 168.3330]
   };
   // normalise macrons and curly quotes so "Wānaka", "Arthur’s Pass" and "wanaka", "arthur's pass" all match
   const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’`]/g, "'");
@@ -134,7 +114,7 @@
     const hit = AT[a.id] ? { k: AT[a.id], c: P[AT[a.id]] } : findIn(norm(a.name), false) || findIn(norm(a.base), true);
     let best = hit ? hit.c : null;
     const exact = !!best;
-    if (!best) { const b = NZ.BASES[NZ.REGION_BASE[a.region]] || NZ.BASES[a.island === "N" ? "auckland" : "christchurch"]; best = b.c; }
+    if (!best) { const b = NZ.BASES[NZ.REGION_BASE[a.region]] || NZ.BASES.christchurch; best = b.c; }
     return { c: best, exact, key: hit ? hit.k : "" };
   };
   const cache = {};
@@ -151,7 +131,6 @@
     return 2 * R * Math.asin(Math.sqrt(s));
   };
   NZ.ROAD = { factor: 1.4, kmh: 78, fuelPerKm: 0.2 };   // factor: rough road ÷ straight-line distance, for "≈ km from base" hints
-  NZ.FERRY = { mins: 210, pp: 90, car: 260, buffer: 60, note: "Interislander or Bluebridge, Picton ⇄ Wellington (≈ 3.5 h; car fare extra)" };
   NZ.FLY = { buffer: 100 };   // check-in, bags and getting to/from the airport
 
   /* road network: [a, b, road km, average km/h (default NZ.ROAD.kmh)]. Real distances between neighbouring
@@ -168,15 +147,10 @@
     ["invercargill", "bluff", 30], ["invercargill", "catlins", 140, 65], ["catlins", "dunedin", 115, 70], ["dunedin", "invercargill", 205, 85],
     ["dunedin", "oamaru", 115, 85], ["oamaru", "timaru", 85, 90], ["oamaru", "omarama", 120, 80], ["omarama", "twizel", 30, 90],
     ["twizel", "mtcook", 65, 80], ["twizel", "tekapo", 58, 90], ["tekapo", "timaru", 105, 80], ["omarama", "wanaka", 115, 80],
-    ["omarama", "cromwell", 118, 80], ["cromwell", "naseby", 160, 75], ["naseby", "dunedin", 130, 75], ["dunedin", "cromwell", 220, 80],
-    ["auckland", "paihia", 230, 75], ["auckland", "whitianga", 195, 65], ["auckland", "hamilton", 125, 90], ["hamilton", "matamata", 60],
-    ["hamilton", "waitomo", 75], ["matamata", "rotorua", 65], ["matamata", "tauranga", 60], ["whitianga", "tauranga", 190, 65],
-    ["tauranga", "rotorua", 60], ["rotorua", "taupo", 80, 85], ["taupo", "tongariro", 105, 80], ["taupo", "napier", 140, 75],
-    ["waitomo", "tongariro", 145, 75], ["tongariro", "wellington", 330, 82], ["napier", "wellington", 320, 82]
+    ["omarama", "cromwell", 118, 80], ["cromwell", "naseby", 160, 75], ["naseby", "dunedin", 130, 75], ["dunedin", "cromwell", 220, 80]
   ];
   // sea crossings with their own fares: [a, b, mins, NZ$ per person, NZ$ for the car (0 = foot passengers only), note]
   const SEA = [
-    ["picton", "wellington", NZ.FERRY.mins, NZ.FERRY.pp, NZ.FERRY.car, NZ.FERRY.note],
     ["bluff", "stewart", 60, 95, 0, "Stewart Island Experience ferry, Bluff → Oban (≈ 1 h, foot passengers; leave the car in Bluff)"]
   ];
   const adj = {};
@@ -230,8 +204,8 @@
     if (!d && !f) return null;
     const auto = !d ? f : f && d.mins > 420 && f.mins < d.mins ? f : d;
     const pick = pref === "fly" && f ? f : pref === "drive" && d ? d : auto;
-    // only offer the choice when flying is a real option (a long drive, or across Cook Strait)
-    const choice = f && d && (d.mins > 240 || d.legs.some((l) => l.from === "picton" || l.to === "picton"));
+    // only offer the choice when flying is a real option (a long drive)
+    const choice = f && d && d.mins > 240;
     return Object.assign({}, pick, { alt: choice ? { drive: d, fly: f } : null });
   };
 })();

@@ -7,7 +7,7 @@ const root = path.join(__dirname, "..");
 const ctx = { window: {}, localStorage: { getItem: () => null, setItem() {} }, document: { dispatchEvent() {} }, CustomEvent: function () {}, console };
 ctx.window = ctx; ctx.self = ctx;
 vm.createContext(ctx);
-["js/merge.js", "js/core.js", "data/south.js", "data/north.js", "js/geo.js"].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f }));
+["js/merge.js", "js/core.js", "data/south.js", "js/geo.js"].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f }));
 
 const NZ = ctx.NZ, problems = [], seen = new Set();
 NZ.order.forEach((id) => {
@@ -38,6 +38,5 @@ if (odd.length) console.log(`  placed far from its region (check the match): ${o
 const by = (k) => NZ.CATS.map((c) => `${c.short} ${NZ.order.filter((id) => NZ.curated[id].island === k && NZ.curated[id].cats.includes(c.k)).length}`).join(" · ");
 console.log(`${NZ.order.length} activities`);
 console.log(`  South: ${by("S")}`);
-console.log(`  North: ${by("N")}`);
 if (problems.length) { console.error("\n" + problems.join("\n")); process.exit(1); }
 console.log("OK");

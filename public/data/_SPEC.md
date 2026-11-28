@@ -1,6 +1,6 @@
 # Activity data format
 
-`south.js` and `north.js` each call `NZ.add(island, rows)`, where `island` is `"S"` or `"N"` and each row is:
+`south.js` calls `NZ.add("S", rows)` (the site is South Island only), where each row is:
 
 | key | meaning |
 |---|---|

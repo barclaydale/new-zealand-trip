@@ -157,12 +157,12 @@
   function renderPool() {
     const box = document.getElementById("pool"), list = box.querySelector("#plist"), st = list ? list.scrollTop : 0;
     keepFocus(box, () => {
-      const isl = NZ.island(), regions = isl === "all" ? NZ.REGIONS.S.concat(NZ.REGIONS.N) : NZ.REGIONS[isl];
+      const regions = NZ.REGIONS.S;
       const filters = P.tab === "extra" ? "" : `<select id="pvotes" aria-label="Vote filter">${opt("noppass", "Everything I haven't passed", P.votes)}${opt("group", "Group favourites (score > 0)", P.votes)}${opt("mine", "My loves + keens", P.votes)}${opt("all", "Everything", P.votes)}</select>
         <div class="row2"><select id="pregion" aria-label="Region">${opt("", "All regions", P.region)}${regions.map((r) => opt(r, r, P.region)).join("")}</select><select id="pcat" aria-label="Category">${opt("", "All categories", P.cat)}${NZ.CATS.map((c) => opt(c.k, c.label, P.cat)).join("")}</select></div>
         <input id="pq" type="search" placeholder="Search…" value="${esc(P.q)}" aria-label="Search"><label class="check"><input type="checkbox" id="phide" ${P.hidePlaced ? "checked" : ""}> Hide planned</label>`;
       box.innerHTML = `<div class="pool-head"><div class="seg" id="ptab">${[["acts", "Activities"], ["extra", "Extras & own blocks"]].map((t) => `<button type="button" data-t="${t[0]}" aria-pressed="${P.tab === t[0]}">${t[1]}</button>`).join("")}</div>${filters}</div>
-        <div class="pool-list" id="plist">${poolBody()}</div><div class="pool-note">Drag onto a day, or tap + · Prices are for ${IT.get().travellers || 1} · Island follows the switch at the top</div>`;
+        <div class="pool-list" id="plist">${poolBody()}</div><div class="pool-note">Drag onto a day, or tap + · Prices are for ${IT.get().travellers || 1}</div>`;
     });
     const l2 = box.querySelector("#plist"); if (l2 && st) l2.scrollTop = st;
   }
@@ -194,9 +194,8 @@
   }
   function baseSelect(d) {
     const cur = d.raw.base ? regionName(d.raw.base) : "";
-    const group = (isl) => `<optgroup label="${NZ.ISLANDS[isl]}">${NZ.REGIONS[isl].filter((r) => IT.regionBase(r)).map((r) => `<option value="${esc(r)}" ${cur === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</optgroup>`;
-    const isl = NZ.island(), order = isl === "N" ? ["N", "S"] : ["S", "N"];
-    return `<select data-base="${d.idx}" aria-label="Region for day ${d.idx + 1}"><option value="">Which region?</option>${order.map(group).join("")}</select>`;
+    const opts = NZ.REGIONS.S.filter((r) => IT.regionBase(r)).map((r) => `<option value="${esc(r)}" ${cur === r ? "selected" : ""}>${esc(r)}</option>`).join("");
+    return `<select data-base="${d.idx}" aria-label="Region for day ${d.idx + 1}"><option value="">Which region?</option>${opts}</select>`;
   }
   let tripNow = null;   // the calc this render is drawing, so each day's suggestion doesn't recompute the whole trip
   function nextHere(d) {
@@ -294,7 +293,6 @@
   const all = () => { renderDrafts(); renderSettings(); renderPool(); render(); };
   document.addEventListener("nz:itin", all);
   document.addEventListener("nz:data", all);   // a sync brought in someone else's edits
-  document.addEventListener("nz:island", () => { renderPool(); render(); });
   document.addEventListener("nz:vote", () => { if (P.votes !== "all" && P.votes !== "noppass") renderPool(); });
   all();
 })();
